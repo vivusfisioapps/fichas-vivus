@@ -1,5 +1,5 @@
 import { supabase } from "./supabase.js";
-import { cloneContent, normalizeSessionContent } from "./session-content.js";
+import { canAddExerciseGroup, cloneContent, normalizeSessionContent } from "./session-content.js";
 import "./touch-keyboard.js";
 import vivusMark from "./assets/logo-vivus.png";
 import "./vivus-design.css";
@@ -27,7 +27,8 @@ const fields = {
 const state = {
   user: null, profile: null, view: location.pathname.includes("/clinica/") ? "documentos" : "agenda",
   sessions: [], forms: [], cursor: null, formCursor: null, more: false, formsMore: false, loading: false, error: "",
-  syncText: "", editor: null, requestId: 0, syncing: false
+  syncText: "", editor: null, requestId: 0, syncing: false,
+  filters: { agenda: "all", documentos: "all" }
 };
 
 function sessionFromRow(row) {
@@ -96,6 +97,12 @@ function setView(view) {
   history.replaceState(null, "", route(view));
   render();
   if (view === "agenda") loadAgenda(true);
+  else loadForms(true);
+}
+function setFilter(kind) {
+  if (state.filters[state.view] === kind) return;
+  state.filters[state.view] = kind;
+  if (state.view === "agenda") loadAgenda(true);
   else loadForms(true);
 }
 function header() {
@@ -183,6 +190,15 @@ function overview(main) {
   if (state.view === "documentos")
     heading.append(el("p", "", "Fichas já guardadas para continuar a preencher."));
   main.append(heading);
+  const filters = el("div", "workspace-filters");
+  filters.setAttribute("role", "group");
+  filters.setAttribute("aria-label", "Filtrar por tipo de ficha");
+  for (const [kind, label] of [["all", "Todas"], ["sessao", "Sessões"], ["avaliacao", "Avaliações"]]) {
+    const filter = button(label, state.filters[state.view] === kind ? "is-active" : "", () => setFilter(kind));
+    filter.setAttribute("aria-pressed", String(state.filters[state.view] === kind));
+    filters.append(filter);
+  }
+  main.append(filters);
   if (state.view === "agenda" && state.syncText) main.append(el("p", "workspace-sync", state.syncText));
   if (state.error) {
     main.append(el("p", "workspace-error", state.error));
@@ -196,18 +212,31 @@ function overview(main) {
   }
   if (state.loading) main.append(el("p", "workspace-feedback", "A carregar…"));
   const list = el("div", "workspace-list");
-  const items = state.view === "agenda" ? state.sessions : state.forms;
+  const items = (state.view === "agenda" ? state.sessions : state.forms).filter((item) =>
+    state.filters[state.view] === "all" ||
+    (state.view === "agenda" ? formKind(item) : item.type) === state.filters[state.view]);
   for (const item of items) list.append(card(item, state.view === "documentos"));
   main.append(list);
   if (!state.loading && !state.error && items.length === 0) {
     const isAgenda = state.view === "agenda";
+    const filter = state.filters[state.view];
+    const filtered = filter !== "all";
     const empty = el("section", "workspace-empty");
-    empty.append(el("h2", "", isAgenda ? "Não há sessões por preencher" : "Ainda não há fichas em edição"));
-    empty.append(el("p", "", isAgenda
-      ? "Pode consultar as fichas já guardadas ou atualizar a agenda."
-      : "As fichas guardadas aparecem aqui. Consulte a Agenda para iniciar uma ficha."));
+    const title = filtered
+      ? filter === "avaliacao"
+        ? isAgenda ? "Não há avaliações por preencher" : "Não há avaliações em edição"
+        : isAgenda ? "Não há sessões por preencher" : "Não há planos de sessão em edição"
+      : isAgenda ? "Não há sessões por preencher" : "Ainda não há fichas em edição";
+    empty.append(el("h2", "", title));
+    empty.append(el("p", "", filtered
+      ? "Pode consultar todas as fichas ou atualizar esta lista."
+      : isAgenda
+        ? "Pode consultar as fichas já guardadas ou atualizar a agenda."
+        : "As fichas guardadas aparecem aqui. Consulte a Agenda para iniciar uma ficha."));
     const actions = el("div", "workspace-empty-actions");
-    actions.append(button(isAgenda ? "Ver fichas em edição" : "Ir para a Agenda", "workspace-primary", () => setView(isAgenda ? "documentos" : "agenda")));
+    actions.append(filtered
+      ? button("Ver todas", "workspace-primary", () => setFilter("all"))
+      : button(isAgenda ? "Ver fichas em edição" : "Ir para a Agenda", "workspace-primary", () => setView(isAgenda ? "documentos" : "agenda")));
     actions.append(button(isAgenda ? "Atualizar agenda" : "Atualizar fichas", "workspace-secondary", () => {
       if (isAgenda) loadAgenda(true);
       else loadForms(true);
@@ -275,6 +304,14 @@ function appendExerciseGroups(form, editor) {
   const section = el("section", "workspace-exercises");
   section.append(el("h2", "", "Exercícios e técnicas"));
   const list = el("div", "workspace-exercise-list");
+  let add;
+  let help;
+  const updateAddState = () => {
+    if (!add) return;
+    const ready = canAddExerciseGroup(editor.content.exerciseGroups);
+    add.disabled = !ready;
+    help.hidden = ready;
+  };
   editor.content.exerciseGroups.forEach((groupContent, index) => {
     const group = el("section", "workspace-exercise-group");
     const heading = el("div", "workspace-exercise-heading");
@@ -301,6 +338,7 @@ function appendExerciseGroups(form, editor) {
       control.addEventListener("input", () => {
         groupContent[key] = control.value;
         markDirty();
+        if (key === "exercise") updateAddState();
       });
       field.append(control);
       group.append(field);
@@ -308,13 +346,17 @@ function appendExerciseGroups(form, editor) {
     list.append(group);
   });
   section.append(list);
-  section.append(button("+ Adicionar exercício ou técnica", "workspace-secondary workspace-add-exercise", () => {
+  add = button("+ Adicionar exercício ou técnica", "workspace-secondary workspace-add-exercise", () => {
+    if (!canAddExerciseGroup(editor.content.exerciseGroups)) return;
     editor.content.exerciseGroups.push({ exercise: "", observation: "" });
     markDirty();
     render();
     const index = editor.content.exerciseGroups.length - 1;
     root.querySelector(`[name="exerciseGroups[${index}].exercise"]`)?.focus();
-  }));
+  });
+  help = el("p", "workspace-exercise-help", "Preencha o exercício ou técnica anterior para adicionar outro.");
+  section.append(add, help);
+  updateAddState();
   form.append(section);
 }
 function appendEditorFields(form, editor) {
@@ -472,6 +514,7 @@ async function loadAgenda(reset) {
         .order("starts_at_local").order("id")
         .range(state.cursor ?? 0, (state.cursor ?? 0) + PAGE_SIZE - 1);
       if (state.profile.role !== "admin") request = request.eq("therapist_uid", state.user.id);
+      if (state.filters.agenda !== "all") request = request.eq("kind", state.filters.agenda);
       const { data: result, error } = await request;
       if (requestId !== state.requestId) return;
       if (error) throw error;
@@ -498,6 +541,7 @@ async function loadForms(reset) {
         .order("starts_at_local", { ascending: false }).order("session_id")
         .range(state.formCursor ?? 0, (state.formCursor ?? 0) + PAGE_SIZE - 1);
       if (state.profile.role !== "admin") request = request.eq("therapist_uid", state.user.id);
+      if (state.filters.documentos !== "all") request = request.eq("type", state.filters.documentos);
       const { data: result, error } = await request;
       if (requestId !== state.requestId) return;
       if (error) throw error;

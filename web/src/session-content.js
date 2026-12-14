@@ -15,3 +15,8 @@ export function normalizeSessionContent(stored = {}) {
   delete content.observations;
   return content;
 }
+
+export function canAddExerciseGroup(groups) {
+  return Array.isArray(groups) && groups.length > 0 &&
+    groups.every((group) => typeof group?.exercise === "string" && group.exercise.trim().length > 0);
+}

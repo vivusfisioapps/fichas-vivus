@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cloneContent, normalizeSessionContent } from "../src/session-content.js";
+import { canAddExerciseGroup, cloneContent, normalizeSessionContent } from "../src/session-content.js";
 
 test("new session plans start with one exercise and observation", () => {
   assert.deepEqual(normalizeSessionContent({ homework: "" }).exerciseGroups,
@@ -24,4 +24,11 @@ test("multiple groups remain separate from the saved snapshot", () => {
   content.exerciseGroups[1].observation = "Alterada";
   assert.equal(saved.exerciseGroups[1].observation, "B1");
   assert.equal(groups[1].observation, "B1");
+});
+
+test("another exercise requires a description in every existing group", () => {
+  assert.equal(canAddExerciseGroup([{ exercise: "", observation: "Nota" }]), false);
+  assert.equal(canAddExerciseGroup([{ exercise: "  ", observation: "" }]), false);
+  assert.equal(canAddExerciseGroup([{ exercise: "Mobilização", observation: "" }]), true);
+  assert.equal(canAddExerciseGroup([{ exercise: "A" }, { exercise: "" }]), false);
 });
