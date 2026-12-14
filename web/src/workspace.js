@@ -122,9 +122,13 @@ function header() {
 }
 function card(item, isForm) {
   const card = el("article", "workspace-card");
+  const kind = isForm ? item.type : formKind(item);
   const top = el("div", "workspace-card-top");
-  top.append(el("time", "workspace-date", dateLabel(item.startsAtLocal)),
-    el("span", "workspace-badge", isForm ? "Em edição" : kindNames[formKind(item)]));
+  const badges = el("div", "workspace-card-badges");
+  badges.append(el("span", `workspace-badge workspace-type-badge workspace-type-badge--${kind}`,
+    kind === "avaliacao" ? "Avaliação" : "Sessão"));
+  if (isForm) badges.append(el("span", "workspace-badge", "Em edição"));
+  top.append(el("time", "workspace-date", dateLabel(item.startsAtLocal)), badges);
   card.append(top, el("h2", "", item.patientName || "Pessoa sem nome"));
   const description = isForm
     ? `${kindNames[item.type] || "Ficha"} · ${item.service || item.sessionCode}`
