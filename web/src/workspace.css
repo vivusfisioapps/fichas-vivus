@@ -69,7 +69,6 @@ button:disabled { opacity: .6; cursor: wait; }
 .workspace-form--session { gap: 24px; }
 .workspace-form-section { display: grid; gap: 16px; min-width: 0; }
 .workspace-form-section:not(:first-child), .workspace-exercises { padding-top: 20px; border-top: 1px solid #e2e8f0; }
-.workspace-form--session .workspace-form-section { padding: 22px; border: 1px solid #e2e8f0; border-radius: 16px; background: #fff; box-shadow: 0 2px 8px #0f172a08; }
 .workspace-form--session .workspace-exercises { padding-top: 0; border-top: 0; }
 .workspace-form-section h2 { margin: 0; color: #0f172a; font-size: 16px; line-height: 1.35; letter-spacing: -.015em; }
 .workspace-field { display: grid; gap: 8px; color: #334155; font-size: 13px; font-weight: 600; }
@@ -79,7 +78,9 @@ button:disabled { opacity: .6; cursor: wait; }
 .workspace-exercises h2 { margin: 0; color: #0f172a; font-size: 17px; line-height: 1.35; }
 .workspace-exercise-list { display: grid; gap: 12px; }
 .workspace-exercise-group { display: grid; gap: 16px; min-width: 0; padding: 18px; border: 1px solid #e2e8f0; border-radius: 16px; background: #fafbfc; }
-.workspace-form--session .workspace-exercise-group { padding: 22px; background: #fff; box-shadow: 0 2px 8px #0f172a08; }
+.workspace-form--session .workspace-exercise-list { gap: 24px; }
+.workspace-form--session .workspace-exercise-group { padding: 0; border: 0; border-radius: 0; background: transparent; }
+.workspace-form--session .workspace-exercise-group + .workspace-exercise-group { padding-top: 24px; border-top: 1px solid #e2e8f0; }
 .workspace-exercise-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .workspace-exercise-heading h3 { margin: 0; color: #334155; font-size: 14px; line-height: 1.4; }
 .workspace-exercise-remove { flex: none; }
@@ -117,6 +118,5 @@ button:disabled { opacity: .6; cursor: wait; }
   .workspace-card-foot { align-items: stretch; flex-direction: column; }
   .workspace-card-foot .workspace-primary { width: 100%; }
   .workspace-exercise-group { padding: 14px; }
-  .workspace-form--session .workspace-form-section, .workspace-form--session .workspace-exercise-group { padding: 18px; }
   .workspace-add-exercise { width: 100%; }
 }
