@@ -429,7 +429,8 @@ if (demo) {
       .select("id,email,display_name,role,therapist_name,active").eq("id", user.id).maybeSingle();
     if (error) throw error;
     const profile = row ? { ...row, displayName: row.display_name, therapistName: row.therapist_name } : null;
-    if (!profile?.active || !["admin", "therapist"].includes(profile.role)) { location.replace(`${BASE}entrar/`); return; }
+    if (!profile?.active || profile.email?.trim().toLowerCase() !== user.email?.trim().toLowerCase()
+      || !["admin", "therapist"].includes(profile.role)) { location.replace(`${BASE}entrar/`); return; }
     state.user = user;
     state.profile = profile;
     render();

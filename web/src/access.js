@@ -9,6 +9,8 @@ const PORTAL = `${BASE}inicio/`;
 const RETURN_KEY = "fichas-vivus-return";
 const page = document.documentElement.dataset.accessPage || "guard";
 const app = document.querySelector("#access-app");
+let loginMethod = "password";
+let passwordFormOpen = false;
 
 function node(tag, className, value) {
   const item = document.createElement(tag);
@@ -74,7 +76,8 @@ async function profileFor(user) {
     .select("id,email,display_name,role,therapist_name,active")
     .eq("id", user.id).maybeSingle();
   if (error) throw error;
-  return data?.active === true && ["admin", "therapist"].includes(data.role)
+  return data?.active === true && data.email?.trim().toLowerCase() === user.email?.trim().toLowerCase()
+    && ["admin", "therapist"].includes(data.role)
     ? { ...data, displayName: data.display_name, therapistName: data.therapist_name }
     : null;
 }
@@ -111,8 +114,33 @@ function button(text, className, action) {
   return item;
 }
 
-function showLogin() {
-  const panel = shell("Iniciar sessão", "Receba um link de acesso no seu e-mail profissional.");
+function passwordField(id, labelText, autocomplete) {
+  const field = node("div", "access-password-field");
+  const label = node("label", "access-label", labelText);
+  label.htmlFor = id;
+  const wrap = node("div", "access-password-wrap");
+  const input = node("input", "access-input access-password-input");
+  input.id = id;
+  input.type = "password";
+  input.autocomplete = autocomplete;
+  input.name = id;
+  input.required = true;
+  const toggle = button("Mostrar", "access-password-toggle", () => {
+    const visible = input.type === "text";
+    input.type = visible ? "password" : "text";
+    toggle.textContent = visible ? "Mostrar" : "Ocultar";
+    toggle.setAttribute("aria-label", `${visible ? "Mostrar" : "Ocultar"} ${labelText.toLowerCase()}`);
+  });
+  toggle.setAttribute("aria-label", `Mostrar ${labelText.toLowerCase()}`);
+  wrap.append(input, toggle);
+  field.append(label, wrap);
+  return { field, input };
+}
+
+function showLogin(emailValue = "") {
+  const panel = shell("Iniciar sessão", loginMethod === "password"
+    ? "Entre com o seu e-mail e palavra-passe."
+    : "Receba um link de acesso no seu e-mail profissional.");
   const query = new URLSearchParams(location.search);
   const fragment = new URLSearchParams(location.hash.slice(1));
   const loginError = query.get("error_code") || fragment.get("error_code");
@@ -129,30 +157,94 @@ function showLogin() {
   input.autocomplete = "email";
   input.inputMode = "email";
   input.required = true;
-  input.placeholder = "nome@vivusfisio.pt";
-  const send = node("button", "access-button access-primary", "Enviar link de acesso");
+  input.placeholder = "email@exemplo.pt";
+  input.value = emailValue;
+  const modes = node("div", "access-modes");
+  for (const [method, text] of [["password", "Palavra-passe"], ["link", "Link por email"]]) {
+    const choice = button(text, "access-mode", () => {
+      if (loginMethod === method) return;
+      loginMethod = method;
+      showLogin(input.value);
+    });
+    choice.setAttribute("aria-pressed", String(loginMethod === method));
+    modes.append(choice);
+  }
+  panel.append(modes);
+  form.append(label, input);
+  const password = loginMethod === "password"
+    ? passwordField("access-password", "Palavra-passe", "current-password") : null;
+  if (password) form.append(password.field);
+  const send = node("button", "access-button access-primary",
+    loginMethod === "password" ? "Entrar" : "Enviar link de acesso");
   send.type = "submit";
-  form.append(label, input, send);
+  form.append(send);
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const email = input.value.trim();
-    if (!email || !input.reportValidity()) return;
+    if (!email || !form.reportValidity()) return;
     send.disabled = true;
     try {
-      const { error } = await supabase.auth.signInWithOtp({ email, options: {
-        emailRedirectTo: `${location.origin}${LOGIN}`, shouldCreateUser: false
-      } });
-      if (error) throw error;
-      notice(panel, "Link pedido. Procure um email de Supabase Auth com o assunto «Your sign-in link» na caixa de entrada, Spam ou Promoções. Abra o link no mesmo telemóvel.");
+      if (loginMethod === "password") {
+        const { error } = await supabase.auth.signInWithPassword({ email, password: password.input.value });
+        if (error) throw error;
+        await updateAccess();
+      } else {
+        const { error } = await supabase.auth.signInWithOtp({ email, options: {
+          emailRedirectTo: `${location.origin}${LOGIN}`, shouldCreateUser: false
+        } });
+        if (error) throw error;
+        notice(panel, "Link pedido. Procure um email de Supabase Auth com o assunto «Your sign-in link» na caixa de entrada, Spam ou Promoções. Abra o link no mesmo telemóvel.");
+      }
     } catch (error) {
       notice(panel, error?.status === 429
-        ? "Foram pedidos demasiados links. Aguarde alguns minutos antes de tentar novamente."
-        : "Não foi possível enviar o link. Verifique a ligação à internet e tente novamente.", true);
+        ? "Foram feitas demasiadas tentativas. Aguarde alguns minutos antes de tentar novamente."
+        : loginMethod === "password"
+          ? "Não foi possível entrar. Verifique o e-mail e a palavra-passe."
+          : "Não foi possível enviar o link. Verifique a ligação à internet e tente novamente.", true);
     } finally {
       send.disabled = false;
     }
   });
-  panel.append(form, node("p", "access-help", "Acesso reservado a contas previamente autorizadas. Não é necessário Gmail."));
+  panel.append(form, node("p", "access-help", loginMethod === "password"
+    ? "Primeira entrada ou esqueceu a palavra-passe? Use «Link por email» e depois defina uma palavra-passe em «O seu espaço»."
+    : "Acesso reservado a contas previamente autorizadas. Não é necessário Gmail."));
+}
+
+function showPasswordSetup(user, profile) {
+  const panel = shell("Definir palavra-passe", "Escolha uma palavra-passe com pelo menos 12 caracteres para as próximas entradas.");
+  panel.append(node("p", "access-account", user.email || profile.displayName || "Utilizador"));
+  const form = node("form", "access-form access-form--setup");
+  const next = passwordField("access-new-password", "Nova palavra-passe", "new-password");
+  next.input.minLength = 12;
+  const confirm = passwordField("access-confirm-password", "Confirmar palavra-passe", "new-password");
+  confirm.input.minLength = 12;
+  const save = node("button", "access-button access-primary", "Guardar palavra-passe");
+  save.type = "submit";
+  form.append(next.field, confirm.field, save);
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    if (next.input.value !== confirm.input.value) {
+      notice(panel, "As palavras-passe não coincidem.", true);
+      return;
+    }
+    save.disabled = true;
+    try {
+      const { error } = await supabase.auth.updateUser({ password: next.input.value });
+      if (error) throw error;
+      next.input.value = "";
+      confirm.input.value = "";
+      notice(panel, "Palavra-passe guardada. Nas próximas entradas pode usar o e-mail e a palavra-passe.");
+    } catch {
+      notice(panel, "Não foi possível guardar a palavra-passe. Entre novamente por link e tente de novo.", true);
+    } finally {
+      save.disabled = false;
+    }
+  });
+  panel.append(form, button("Voltar ao meu espaço", "access-button access-secondary access-password-back", () => {
+    passwordFormOpen = false;
+    showPortal(user, profile);
+  }));
 }
 
 function showPending(user) {
@@ -187,7 +279,10 @@ function showPortal(user, profile) {
   legacy.href = BASE;
   legacy.append(node("strong", "", "Protótipo antigo"), node("span", "", "Exportação original com dados fictícios"));
   links.append(fichas, agenda, legacy);
-  panel.append(account, links, button("Sair", "access-button access-secondary access-logout", async () => {
+  panel.append(account, links, button("Definir ou alterar palavra-passe", "access-button access-secondary access-password-action", () => {
+    passwordFormOpen = true;
+    showPasswordSetup(user, profile);
+  }), button("Sair", "access-button access-secondary access-logout", async () => {
     await supabase.auth.signOut();
     location.replace(LOGIN);
   }));
@@ -204,8 +299,12 @@ async function updateAccess() {
       else toLogin();
     } else if (!profile) showPending(user);
     else if (page === "login") enterApp();
+    else if (passwordFormOpen) showPasswordSetup(user, profile);
     else showPortal(user, profile);
   } catch { if (page === "guard") toLogin(); else showError(); }
 }
-supabase.auth.onAuthStateChange(() => setTimeout(updateAccess, 0));
+supabase.auth.onAuthStateChange((event) => {
+  if (passwordFormOpen && event !== "SIGNED_OUT") return;
+  setTimeout(updateAccess, 0);
+});
 updateAccess();

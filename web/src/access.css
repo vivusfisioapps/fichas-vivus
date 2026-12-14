@@ -17,9 +17,19 @@ html:not([data-access="granted"]):not([data-access-page]) body::before { content
 .access-title { margin: 0; font: 700 24px/1.3 'Plus Jakarta Sans', system-ui, sans-serif; letter-spacing: -.025em; }
 .access-description { margin: 8px 0 24px; color: #475569; font-size: 14px; line-height: 1.55; }
 .access-form { display: grid; gap: 10px; }
+.access-form--setup { margin-top: 20px; }
+.access-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 20px; }
+.access-mode { min-height: 44px; padding: 8px; border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; color: #475569; font-size: 13px; font-weight: 600; }
+.access-mode[aria-pressed="true"] { border-color: #cfe8dc; background: #edf7f1; color: #0a382e; font-weight: 700; }
+.access-password-field { display: grid; gap: 8px; }
+.access-password-wrap { position: relative; }
+.access-password-toggle { position: absolute; top: 0; right: 0; min-width: 76px; min-height: 44px; padding: 0 8px; border: 0; background: transparent; color: #0a382e; font-size: 12px; font-weight: 700; }
+.access-password-action { margin-top: 20px; }
+.access-password-back { margin-top: 16px; }
 .access-label { color: #334155; font-size: 12px; font-weight: 600; }
 .access-input { width: 100%; height: 44px; padding: 10px 13px; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; color: #0f172a; font-size: 16px; }
 .access-input::placeholder { color: #94a3b8; }
+.access-password-input { padding-right: 86px; }
 .access-button { width: 100%; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 11px 15px; border-radius: 12px; font-size: 14px; font-weight: 700; }
 .access-primary { margin-top: 7px; border: 1px solid #0a382e; background: #0a382e; color: #fff; }
 .access-primary:active { background: #082d25; }

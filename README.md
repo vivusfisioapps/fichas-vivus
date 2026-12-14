@@ -4,11 +4,13 @@ Cópia de desenvolvimento da app de fichas da VivusFisio, publicada em `https://
 
 ## Como funciona
 
-- `/entrar/` envia um link de acesso por email. Só utilizadores convidados e com um perfil ativo em `public.profiles` entram.
+- `/entrar/` permite entrar por email e palavra-passe ou pedir um link de acesso. Após a primeira entrada por link, cada utilizador aprovado pode definir a sua palavra-passe em `/inicio/`. Só utilizadores convidados e com um perfil ativo em `public.profiles` acedem às fichas.
 - `/agenda/` apresenta sessões futuras sem ficha guardada. O administrador vê todas; cada fisioterapeuta vê apenas as sessões associadas ao seu perfil.
 - Ao abrir uma sessão, a ficha fica editável. Só é criada na base ao guardar. Depois passa para «Em edição». Sair com alterações por guardar pede confirmação.
 - `/clinica/` abre a lista de fichas em edição do mesmo espaço de trabalho.
 - `/inicio/` reúne os acessos. O protótipo antigo da raiz usa apenas dados fictícios e armazenamento local do navegador.
+
+O registo livre está desativado no Supabase. O email autenticado tem de corresponder ao email de um perfil ativo; as políticas da base aplicam esta regra a sessões e fichas. Cada utilizador aprovado define a sua palavra-passe após entrar uma vez por link. O mínimo é 12 caracteres e a alteração de palavra-passe requer uma sessão recente.
 
 As fichas e as sessões da nova app são guardadas no projeto Supabase `qlmynrfszahtfouybpap`. As tabelas `profiles`, `sessions`, `clinical_forms` e `sync_state` têm Row Level Security. O navegador usa apenas a chave pública do projeto. Perfis e sessões são criados pelo servidor ou pelo administrador, não pelo navegador.
 
