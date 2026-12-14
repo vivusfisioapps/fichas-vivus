@@ -122,6 +122,26 @@ function header() {
 }
 function card(item, isForm) {
   const card = el("article", "workspace-card");
+  const actionLabel = isForm ? "Continuar edição" : "Abrir ficha";
+  const patientName = item.patientName || "Pessoa sem nome";
+  let opening = false;
+  const open = async () => {
+    if (opening) return;
+    opening = true;
+    card.setAttribute("aria-busy", "true");
+    try { await (isForm ? openForm(item) : openSession(item)); }
+    finally { opening = false; card.removeAttribute("aria-busy"); }
+  };
+  card.setAttribute("role", "button");
+  card.tabIndex = 0;
+  card.setAttribute("aria-label", `${actionLabel}: ${patientName}, ${dateLabel(item.startsAtLocal)}`);
+  card.addEventListener("click", open);
+  card.addEventListener("keydown", (event) => {
+    if ((event.key === "Enter" || event.key === " ") && !event.repeat) {
+      event.preventDefault();
+      open();
+    }
+  });
   const kind = isForm ? item.type : formKind(item);
   const top = el("div", "workspace-card-top");
   const badges = el("div", "workspace-card-badges");
@@ -129,7 +149,7 @@ function card(item, isForm) {
     kind === "avaliacao" ? "Avaliação" : "Sessão"));
   if (isForm) badges.append(el("span", "workspace-badge", "Em edição"));
   top.append(el("time", "workspace-date", dateLabel(item.startsAtLocal)), badges);
-  card.append(top, el("h2", "", item.patientName || "Pessoa sem nome"));
+  card.append(top, el("h2", "", patientName));
   const description = isForm
     ? `${kindNames[item.type] || "Ficha"} · ${item.service || item.sessionCode}`
     : [item.service || item.businessType || "Sessão", item.sessionNumber ? `Sessão ${item.sessionNumber}` : ""].filter(Boolean).join(" · ");
@@ -138,8 +158,9 @@ function card(item, isForm) {
   foot.append(el("span", "", item.therapistUid
     ? item.therapistName
     : `${item.therapistName || "Fisioterapeuta por associar"} · sem conta associada`));
-  foot.append(button(isForm ? "Continuar edição" : "Abrir ficha", "workspace-primary",
-    () => isForm ? openForm(item) : openSession(item)));
+  const action = el("span", "workspace-primary workspace-card-action", actionLabel);
+  action.setAttribute("aria-hidden", "true");
+  foot.append(action);
   card.append(foot);
   return card;
 }

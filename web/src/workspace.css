@@ -25,6 +25,8 @@ button:disabled { opacity: .6; cursor: wait; }
 .workspace-sync { margin: 0 0 20px; line-height: 1.5; color: #64748b; font-size: 12px; }
 .workspace-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; }
 .workspace-card { min-width: 0; padding: 20px; border: 1px solid #e2e8f0; border-radius: 16px; background: #fff; box-shadow: 0 2px 8px #0f172a08; overflow-wrap: anywhere; }
+.workspace-card[role="button"] { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.workspace-card:focus-visible { outline: 3px solid #0d7a57; outline-offset: 3px; }
 .workspace-card-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .workspace-card-badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .workspace-date { color: #334155; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -35,9 +37,10 @@ button:disabled { opacity: .6; cursor: wait; }
 .workspace-card h2 { margin: 12px 0 0; font-size: 17px; line-height: 1.3; letter-spacing: -.025em; }
 .workspace-card-meta { margin: 8px 0 0; color: #475569; font-size: 13px; line-height: 1.5; }
 .workspace-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; padding-top: 16px; border-top: 1px solid #f1f5f9; }
-.workspace-card-foot > span { min-width: 0; color: #64748b; font-size: 12px; }
+.workspace-card-foot > span:first-child { min-width: 0; color: #64748b; font-size: 12px; }
 .workspace-primary { min-height: 44px; padding: 9px 14px; border: 1px solid #0a382e; border-radius: 12px; background: #0a382e; color: #fff; font-size: 13px; font-weight: 700; }
 .workspace-card-foot .workspace-primary { flex: none; }
+.workspace-card-action { display: inline-flex; align-items: center; justify-content: center; }
 .workspace-refresh { margin-bottom: 20px; }
 .workspace-more { margin-top: 24px; }
 .workspace-feedback, .workspace-empty, .workspace-error, .workspace-success { margin: 18px 0; font-size: 14px; line-height: 1.5; }
@@ -56,6 +59,7 @@ button:disabled { opacity: .6; cursor: wait; }
 .workspace-field textarea { min-height: 100px; line-height: 1.5; resize: vertical; }
 .workspace-save { width: 100%; margin-top: 8px; }
 @media (hover: hover) and (pointer: fine) {
+  .workspace-card[role="button"]:hover { border-color: #94a3b8; box-shadow: 0 4px 14px #0f172a12; }
   .workspace-quiet:hover, .workspace-back:hover, .workspace-secondary:hover, .workspace-nav button:hover { background: #f1f5f9; }
   .workspace-primary:hover { background: #082d25; }
 }
