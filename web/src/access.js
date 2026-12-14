@@ -1,4 +1,5 @@
 import { supabase } from "./supabase.js";
+import "./touch-keyboard.js";
 import vivusMark from "./assets/logo-vivus.png";
 import "./vivus-design.css";
 import "./access.css";

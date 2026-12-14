@@ -17,7 +17,7 @@ button:disabled { opacity: .6; cursor: wait; }
 .workspace-nav { gap: 8px; padding-top: 0; padding-bottom: 10px; }
 .workspace-nav button { border-color: transparent; font-size: 14px; }
 .workspace-nav button.is-active { color: #0a382e; background: #edf7f1; font-weight: 700; }
-.workspace-main { max-width: 1280px; margin: auto; padding: 28px 32px 72px; }
+.workspace-main { max-width: 1280px; margin: auto; padding: 28px 32px calc(72px + var(--keyboard-inset, 0px)); }
 .workspace-heading { margin-bottom: 24px; }
 .workspace-heading--agenda { margin-bottom: 10px; }
 .workspace-heading h1, .workspace-editor h1 { margin: 0; font-size: 28px; line-height: 1.2; letter-spacing: -.03em; }
@@ -60,8 +60,16 @@ button:disabled { opacity: .6; cursor: wait; }
 .workspace-editor-context { margin: 8px 0 24px; color: #64748b; font-size: 13px; line-height: 1.5; }
 .workspace-form { display: grid; gap: 20px; }
 .workspace-field { display: grid; gap: 8px; color: #334155; font-size: 13px; font-weight: 600; }
-.workspace-field input, .workspace-field textarea { display: block; width: 100%; min-width: 0; min-height: 44px; padding: 12px; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; color: #0f172a; font-size: 16px; font-weight: 400; }
+.workspace-field input, .workspace-field textarea { display: block; width: 100%; min-width: 0; min-height: 44px; padding: 12px; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; color: #0f172a; font-size: 16px; font-weight: 400; scroll-margin-block: 20px; }
 .workspace-field textarea { min-height: 100px; line-height: 1.5; resize: vertical; }
+.workspace-exercises { display: grid; gap: 14px; min-width: 0; }
+.workspace-exercises h2 { margin: 0; color: #0f172a; font-size: 17px; line-height: 1.35; }
+.workspace-exercise-list { display: grid; gap: 12px; }
+.workspace-exercise-group { display: grid; gap: 16px; min-width: 0; padding: 18px; border: 1px solid #e2e8f0; border-radius: 16px; background: #fff; }
+.workspace-exercise-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.workspace-exercise-heading h3 { margin: 0; color: #334155; font-size: 14px; line-height: 1.4; }
+.workspace-exercise-remove { flex: none; }
+.workspace-add-exercise { justify-self: start; }
 .workspace-save { width: 100%; margin-top: 8px; }
 @media (hover: hover) and (pointer: fine) {
   .workspace-card[role="button"]:hover { border-color: #94a3b8; box-shadow: 0 4px 14px #0f172a12; }
@@ -73,7 +81,7 @@ button:disabled { opacity: .6; cursor: wait; }
   .workspace-account { order: 4; width: 100%; margin: 0 0 2px; }
   .workspace-nav { display: grid; grid-template-columns: 1fr 1fr; padding: 4px 16px 10px; }
   .workspace-nav button { width: 100%; }
-  .workspace-main { padding: 24px 16px calc(40px + env(safe-area-inset-bottom)); }
+  .workspace-main { padding: 24px 16px calc(40px + env(safe-area-inset-bottom) + var(--keyboard-inset, 0px)); }
   .workspace-heading h1, .workspace-editor h1 { font-size: 24px; }
   .workspace-list { grid-template-columns: 1fr; }
   .workspace-editor { padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
@@ -86,4 +94,6 @@ button:disabled { opacity: .6; cursor: wait; }
   .workspace-card { padding: 16px; }
   .workspace-card-foot { align-items: stretch; flex-direction: column; }
   .workspace-card-foot .workspace-primary { width: 100%; }
+  .workspace-exercise-group { padding: 14px; }
+  .workspace-add-exercise { width: 100%; }
 }

@@ -1,4 +1,6 @@
 import { supabase } from "./supabase.js";
+import { cloneContent, normalizeSessionContent } from "./session-content.js";
+import "./touch-keyboard.js";
 import vivusMark from "./assets/logo-vivus.png";
 import "./vivus-design.css";
 import "./workspace.css";
@@ -19,8 +21,7 @@ const fields = {
     ["palpation", "Palpação", "textarea"]
   ],
   sessao: [
-    ["homework", "TPC", "textarea"], ["symptoms", "Sintomas da última semana", "textarea"],
-    ["techniques", "Exercícios e técnicas", "textarea"], ["observations", "Observações", "textarea"]
+    ["homework", "TPC", "textarea"], ["symptoms", "Sintomas da última semana", "textarea"]
   ]
 };
 const state = {
@@ -78,6 +79,10 @@ function formKind(session) {
 }
 function emptyContent(kind) {
   return Object.fromEntries(fields[kind].map(([key]) => [key, ""]));
+}
+function editorContent(kind, stored = {}) {
+  const content = { ...emptyContent(kind), ...stored };
+  return kind === "sessao" ? normalizeSessionContent(content) : content;
 }
 function allowedSession(session) {
   return state.profile.role === "admin" || session.therapistUid === state.user.id;
@@ -224,8 +229,8 @@ function leaveEditor() {
 }
 function startEditor(session, form = null) {
   const kind = form?.type || formKind(session);
-  const content = { ...emptyContent(kind), ...(form?.content || {}) };
-  state.editor = { session, form, kind, content, savedContent: { ...content }, dirty: false, saving: false, error: "", notice: "" };
+  const content = editorContent(kind, form?.content || {});
+  state.editor = { session, form, kind, content, savedContent: cloneContent(content), dirty: false, saving: false, error: "", notice: "" };
   history.pushState({ editor: true }, "", `${location.pathname}${location.search}#ficha=${encodeURIComponent(session.id)}`);
   render();
 }
@@ -262,6 +267,52 @@ async function openForm(form) {
     startEditor(session, current);
   } catch { state.error = "Não foi possível abrir esta ficha."; render(); }
 }
+function appendExerciseGroups(form, editor) {
+  const section = el("section", "workspace-exercises");
+  section.append(el("h2", "", "Exercícios e técnicas"));
+  const list = el("div", "workspace-exercise-list");
+  editor.content.exerciseGroups.forEach((groupContent, index) => {
+    const group = el("section", "workspace-exercise-group");
+    const heading = el("div", "workspace-exercise-heading");
+    heading.append(el("h3", "", `Exercício ou técnica ${index + 1}`));
+    if (editor.content.exerciseGroups.length > 1) {
+      const remove = button("Remover", "workspace-secondary workspace-exercise-remove", () => {
+        editor.content.exerciseGroups.splice(index, 1);
+        markDirty();
+        render();
+        const nextIndex = Math.min(index, editor.content.exerciseGroups.length - 1);
+        root.querySelector(`[name="exerciseGroups[${nextIndex}].exercise"]`)?.focus();
+      });
+      remove.setAttribute("aria-label", `Remover exercício ou técnica ${index + 1}`);
+      heading.append(remove);
+    }
+    group.append(heading);
+    for (const [key, label] of [["exercise", "Exercício ou técnica"], ["observation", "Observação"]]) {
+      const field = el("label", "workspace-field");
+      field.append(el("span", "", label));
+      const control = el("textarea");
+      control.name = `exerciseGroups[${index}].${key}`;
+      control.rows = 3;
+      control.value = groupContent[key];
+      control.addEventListener("input", () => {
+        groupContent[key] = control.value;
+        markDirty();
+      });
+      field.append(control);
+      group.append(field);
+    }
+    list.append(group);
+  });
+  section.append(list);
+  section.append(button("+ Adicionar exercício ou técnica", "workspace-secondary workspace-add-exercise", () => {
+    editor.content.exerciseGroups.push({ exercise: "", observation: "" });
+    markDirty();
+    render();
+    const index = editor.content.exerciseGroups.length - 1;
+    root.querySelector(`[name="exerciseGroups[${index}].exercise"]`)?.focus();
+  }));
+  form.append(section);
+}
 function editorView(main) {
   const editor = state.editor;
   const panel = el("section", "workspace-editor");
@@ -286,6 +337,7 @@ function editorView(main) {
     wrap.append(control);
     form.append(wrap);
   }
+  if (editor.kind === "sessao") appendExerciseGroups(form, editor);
   if (editor.error) form.append(el("p", "workspace-error", editor.error));
   if (editor.notice) form.append(el("p", "workspace-success", editor.notice));
   const save = el("button", "workspace-primary workspace-save", editor.saving ? "A guardar…" : "Guardar ficha");
@@ -302,7 +354,7 @@ async function saveEditor() {
   editor.error = "";
   editor.notice = "";
   render();
-  const content = { ...editor.content };
+  const content = cloneContent(editor.content);
   try {
     if (!editor.form) {
       const session = editor.session;
@@ -332,9 +384,11 @@ async function saveEditor() {
         editor.form = formFromRow(saved);
       } else editor.form.content = content;
     }
-    editor.savedContent = { ...content };
-    editor.dirty = false;
-    editor.notice = "Ficha guardada. Pode continuar a edição.";
+    editor.savedContent = cloneContent(content);
+    markDirty();
+    editor.notice = editor.dirty
+      ? "Ficha guardada. Ainda existem alterações por guardar."
+      : "Ficha guardada. Pode continuar a edição.";
   } catch (error) {
     editor.error = error?.code === "42501" || error?.code === "PGRST116"
       ? "A sessão ou a fisioterapeuta mudou. Atualize a página antes de guardar."
