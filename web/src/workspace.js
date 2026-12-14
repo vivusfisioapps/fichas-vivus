@@ -26,7 +26,7 @@ const fields = {
 const state = {
   user: null, profile: null, view: location.pathname.includes("/clinica/") ? "documentos" : "agenda",
   sessions: [], forms: [], cursor: null, formCursor: null, more: false, formsMore: false, loading: false, error: "",
-  syncText: "", editor: null, hidden: false, requestId: 0, syncing: false
+  syncText: "", editor: null, requestId: 0, syncing: false
 };
 
 function sessionFromRow(row) {
@@ -103,13 +103,12 @@ function header() {
   logo.alt = "";
   brand.append(logo, el("span", "", "VivusFisio"));
   const account = el("span", "workspace-account", `${state.profile.displayName || state.user.email || "Utilizador"} · ${state.profile.role === "admin" ? "Admin" : "Fisioterapeuta"}`);
-  const hide = button(state.hidden ? "Mostrar" : "Ocultar", "workspace-quiet", () => { state.hidden = !state.hidden; render(); });
   const logout = button("Sair", "workspace-quiet", async () => {
     if (state.editor?.dirty && !window.confirm("Tem alterações por guardar. Quer sair sem gravar?")) return;
     await supabase.auth.signOut();
     location.replace(`${BASE}entrar/`);
   });
-  row.append(brand, account, hide, logout);
+  row.append(brand, account, logout);
   const nav = el("nav", "workspace-nav");
   nav.setAttribute("aria-label", "Navegação principal");
   for (const [view, label] of [["agenda", "Agenda"], ["documentos", "Em edição"]]) {
@@ -344,13 +343,6 @@ async function saveEditor() {
 }
 function render() {
   if (!state.user || !state.profile) { root.replaceChildren(el("main", "workspace-loading", "A verificar acesso…")); return; }
-  if (state.hidden) {
-    const hidden = el("main", "workspace-loading");
-    hidden.append(el("h1", "", "Dados ocultos"),
-      button("Mostrar e continuar", "workspace-primary", () => { state.hidden = false; render(); }));
-    root.replaceChildren(hidden);
-    return;
-  }
   const shell = el("div", "workspace-shell");
   shell.append(header());
   const main = el("main", "workspace-main");
