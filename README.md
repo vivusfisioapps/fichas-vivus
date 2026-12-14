@@ -1,0 +1,35 @@
+# Fichas Vivus
+
+Cópia de desenvolvimento da app de fichas da VivusFisio, publicada em `https://vivusfisioapps.github.io/fichas-vivus/`. A app original `nandojorge/fichas` é independente.
+
+## Como funciona
+
+- `/entrar/` envia um link de acesso por email. Só utilizadores convidados e com um perfil ativo em `public.profiles` entram.
+- `/agenda/` apresenta sessões futuras sem ficha guardada. O administrador vê todas; cada fisioterapeuta vê apenas as sessões associadas ao seu perfil.
+- Ao abrir uma sessão, a ficha fica editável. Só é criada na base ao guardar. Depois passa para «Em edição». Sair com alterações por guardar pede confirmação.
+- `/clinica/` abre a lista de fichas em edição do mesmo espaço de trabalho.
+- `/inicio/` reúne os acessos. O protótipo antigo da raiz usa apenas dados fictícios e armazenamento local do navegador.
+
+As fichas e as sessões da nova app são guardadas no projeto Supabase `qlmynrfszahtfouybpap`. As tabelas `profiles`, `sessions`, `clinical_forms` e `sync_state` têm Row Level Security. O navegador usa apenas a chave pública do projeto. Perfis e sessões são criados pelo servidor ou pelo administrador, não pelo navegador.
+
+## Estado da integração
+
+A folha Google Sheets continua a ser a origem das sessões. O código da função `sync-sessions` está em `supabase/functions/`, mas a leitura da folha só deve ser ativada depois de validar login e permissões com dados de teste. A função precisa de `SOURCE_SHEET_ID` e `GOOGLE_SERVICE_ACCOUNT_JSON` nos segredos do projeto. Nunca guardar a credencial Google no repositório.
+
+A associação da sessão à fisioterapeuta vem do nome na coluna `fisioterapeuta` da folha, comparado com `profiles.therapist_name`. O administrador vê também sessões sem correspondência. A app carrega 50 sessões por página, sem ler a folha ao abrir.
+
+A migração inicial está em `supabase/migrations/`. A função de sincronização tem testes com linhas fictícias em `supabase/functions/_shared/sync-core.test.js`.
+
+## Desenvolvimento
+
+```sh
+cd web
+npm ci
+npm run build
+node --test ../supabase/functions/_shared/sync-core.test.js
+python3 ../scripts/verify_release.py
+```
+
+`npm run build` gera `agenda/`, `clinica/` e `access/` para GitHub Pages. O modo `?demo=1` funciona apenas no Vite de desenvolvimento e usa dados fictícios em memória.
+
+O visual segue `docs/REFERENCIA-VISUAL-VIVUS.md`: cartões com contorno neutro, sem faixas coloridas laterais, e formulários adaptados ao telemóvel.
