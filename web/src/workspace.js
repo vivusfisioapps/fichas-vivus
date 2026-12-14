@@ -63,6 +63,22 @@ function button(label, className, action) {
   node.addEventListener("click", action);
   return node;
 }
+function navigationIcon(view) {
+  const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  icon.setAttribute("viewBox", "0 0 24 24");
+  icon.setAttribute("fill", "none");
+  icon.setAttribute("stroke", "currentColor");
+  icon.setAttribute("stroke-width", "1.8");
+  icon.setAttribute("stroke-linecap", "round");
+  icon.setAttribute("stroke-linejoin", "round");
+  icon.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", view === "agenda"
+    ? "M7 3v3m10-3v3M4 9h16M6 5h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm2 8h3m-3 4h3m3-4h2"
+    : "M7 3h7l4 4v13a1 1 0 0 1-1 1H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm7 0v5h5M9 13h6m-6 4h6");
+  icon.append(path);
+  return icon;
+}
 function todayLisbon() {
   return new Intl.DateTimeFormat("sv-SE", {
     timeZone: "Europe/Lisbon", year: "numeric", month: "2-digit", day: "2-digit"
@@ -126,7 +142,8 @@ function header() {
   const nav = el("nav", "workspace-nav");
   nav.setAttribute("aria-label", "Navegação principal");
   for (const [view, label] of [["agenda", "Agenda"], ["documentos", "Em edição"]]) {
-    const item = button(label, state.view === view ? "is-active" : "", () => setView(view));
+    const item = button("", state.view === view ? "is-active" : "", () => setView(view));
+    item.append(navigationIcon(view), el("span", "", label));
     if (state.view === view) item.setAttribute("aria-current", "page");
     nav.append(item);
   }
