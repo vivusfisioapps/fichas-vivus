@@ -108,12 +108,14 @@ function header() {
   logo.alt = "";
   brand.append(logo, el("span", "", "VivusFisio"));
   const account = el("span", "workspace-account", `${state.profile.displayName || state.user.email || "Utilizador"} · ${state.profile.role === "admin" ? "Admin" : "Fisioterapeuta"}`);
+  const identity = el("div", "workspace-identity");
+  identity.append(brand, account);
   const logout = button("Sair", "workspace-quiet", async () => {
     if (state.editor?.dirty && !window.confirm("Tem alterações por guardar. Quer sair sem gravar?")) return;
     await supabase.auth.signOut();
     location.replace(`${BASE}entrar/`);
   });
-  row.append(brand, account, logout);
+  row.append(identity, logout);
   const nav = el("nav", "workspace-nav");
   nav.setAttribute("aria-label", "Navegação principal");
   for (const [view, label] of [["agenda", "Agenda"], ["documentos", "Em edição"]]) {
@@ -170,16 +172,18 @@ function card(item, isForm) {
 }
 function overview(main) {
   const heading = el("div", state.view === "agenda" ? "workspace-heading workspace-heading--agenda" : "workspace-heading");
-  heading.append(el("h1", "", state.view === "agenda" ? "Agenda" : "Fichas em edição"));
+  const headingRow = el("div", "workspace-heading-row");
+  headingRow.append(el("h1", "", state.view === "agenda" ? "Agenda" : "Fichas em edição"));
+  if (state.view === "agenda" && state.profile.role === "admin" && !demo && !TEST_ENVIRONMENT) {
+    const refresh = button(state.syncing ? "A sincronizar…" : "Sincronizar agora", "workspace-secondary workspace-refresh", syncNow);
+    refresh.disabled = state.syncing;
+    headingRow.append(refresh);
+  }
+  heading.append(headingRow);
   if (state.view === "documentos")
     heading.append(el("p", "", "Fichas já guardadas para continuar a preencher."));
   main.append(heading);
   if (state.view === "agenda" && state.syncText) main.append(el("p", "workspace-sync", state.syncText));
-  if (state.view === "agenda" && state.profile.role === "admin" && !demo && !TEST_ENVIRONMENT) {
-    const refresh = button(state.syncing ? "A sincronizar…" : "Sincronizar agora", "workspace-secondary workspace-refresh", syncNow);
-    refresh.disabled = state.syncing;
-    main.append(refresh);
-  }
   if (state.error) {
     main.append(el("p", "workspace-error", state.error));
     main.append(button("Tentar novamente", "workspace-secondary workspace-retry",
@@ -313,6 +317,31 @@ function appendExerciseGroups(form, editor) {
   }));
   form.append(section);
 }
+function appendEditorFields(form, editor) {
+  const groups = editor.kind === "avaliacao" ? [
+    ["Dados gerais", fields.avaliacao.slice(0, 2)],
+    ["Situação clínica", fields.avaliacao.slice(2, 5)],
+    ["Avaliação física", [...fields.avaliacao.slice(5, 8), fields.avaliacao[10]]],
+    ["Intervenção", fields.avaliacao.slice(8, 10)]
+  ] : [["Registo da sessão", fields.sessao]];
+  for (const [title, definitions] of groups) {
+    const section = el("section", "workspace-form-section");
+    section.append(el("h2", "", title));
+    for (const [key, label, type] of definitions) {
+      const wrap = el("label", "workspace-field");
+      wrap.append(el("span", "", label));
+      const control = type === "textarea" ? el("textarea") : el("input");
+      if (type !== "textarea") control.type = type || "text";
+      else control.rows = 4;
+      control.name = key;
+      control.value = editor.content[key] || "";
+      control.addEventListener("input", () => { editor.content[key] = control.value; markDirty(); });
+      wrap.append(control);
+      section.append(wrap);
+    }
+    form.append(section);
+  }
+}
 function editorView(main) {
   const editor = state.editor;
   const panel = el("section", "workspace-editor");
@@ -325,18 +354,7 @@ function editorView(main) {
     `${dateLabel(editor.session.startsAtLocal)} · ${editor.session.service || "Sessão"} · ${editor.session.therapistName || "Fisioterapeuta por associar"}`));
   const form = el("form", "workspace-form");
   form.addEventListener("submit", (event) => { event.preventDefault(); saveEditor(); });
-  for (const [key, label, type] of fields[editor.kind]) {
-    const wrap = el("label", "workspace-field");
-    wrap.append(el("span", "", label));
-    const control = type === "textarea" ? el("textarea") : el("input");
-    if (type !== "textarea") control.type = type || "text";
-    else control.rows = 4;
-    control.name = key;
-    control.value = editor.content[key] || "";
-    control.addEventListener("input", () => { editor.content[key] = control.value; markDirty(); });
-    wrap.append(control);
-    form.append(wrap);
-  }
+  appendEditorFields(form, editor);
   if (editor.kind === "sessao") appendExerciseGroups(form, editor);
   if (editor.error) form.append(el("p", "workspace-error", editor.error));
   if (editor.notice) form.append(el("p", "workspace-success", editor.notice));
