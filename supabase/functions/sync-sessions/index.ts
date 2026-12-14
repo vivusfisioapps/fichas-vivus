@@ -97,7 +97,12 @@ export default {
         unmappedCount: unmapped.length, invalidRows });
       return Response.json({ upcomingSessions: sessions.size, unmappedTherapists: unmapped });
     } catch (error) {
-      console.error("Sincronização falhou", error instanceof Error ? error.message : "Erro desconhecido");
+      const details = error && typeof error === "object"
+        ? error as { message?: unknown; code?: unknown } : null;
+      const message = error instanceof Error ? error.message
+        : typeof details?.message === "string" ? details.message : "Erro desconhecido";
+      const code = typeof details?.code === "string" ? details.code : undefined;
+      console.error("Sincronização falhou", { message, code });
       await admin.from("sync_state").upsert({ id: "current", status: "error", finished_at: new Date().toISOString() });
       return Response.json({ error: "A sincronização falhou. Consulte os registos do serviço." }, { status: 500 });
     }
