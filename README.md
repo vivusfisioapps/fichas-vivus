@@ -14,15 +14,17 @@ As fichas e as sessões da nova app são guardadas no projeto Supabase `qlmynrfs
 
 ## Estado da integração
 
-A folha Google Sheets da VivusApp 26 continua a ser a origem das sessões. O login de administrador e o isolamento por fisioterapeuta foram validados com dados fictícios em 14/12/2026. A função `sync-sessions` está publicada com validação própria de JWT/chave secreta e `SOURCE_SHEET_ID` configurado no projeto Supabase. Uma chamada sem credenciais foi recusada. Faltam a conta de serviço Google com acesso de leitura, o segredo `GOOGLE_SERVICE_ACCOUNT_JSON` e a execução de hora a hora. Nunca guardar a credencial Google no repositório.
+A folha `sessoes` do Google Sheets da VivusApp 26 continua a ser a origem das marcações. O projeto Google Cloud `fichas-vivus-sync` tem a Google Sheets API ativa e uma conta de serviço usada pela função `sync-sessions`. A chave JSON está guardada apenas nos segredos da função Supabase. O código pede unicamente o âmbito Google Sheets de leitura e importa os campos necessários, sem o telefone.
 
-A versão publicada apresenta apenas sessões fictícias nesta fase. O botão de sincronização está oculto até a função e as credenciais da folha estarem configuradas. Para ativar a agenda real, configurar os segredos, publicar e testar a função, remover os registos fictícios, agendar a sincronização e alterar `TEST_ENVIRONMENT` em `web/src/workspace.js`.
+A primeira sincronização real, em 14/12/2026, importou 44 sessões de hoje em diante, não canceladas. A função fica agendada no Supabase Cron para `0 * * * *` (uma vez por hora, em UTC). O job usa uma chave interna guardada no Supabase Vault; a definição do job contém uma referência ao Vault, sem a chave em texto simples. Uma chamada via `pg_net` devolveu HTTP 200 e 44 sessões. O navegador da app consulta apenas o Supabase e carrega 50 sessões por página.
 
-A associação da sessão à fisioterapeuta vem do nome na coluna `fisioterapeuta` da folha, comparado com `profiles.therapist_name`. O administrador vê também sessões sem correspondência. A app carrega 50 sessões por página, sem ler a folha ao abrir.
+A coluna `fisioterapeuta` da folha é comparada com `profiles.therapist_name`. O administrador vê todas as sessões; cada fisioterapeuta vê só as suas por RLS. Sete nomes estão ainda sem perfis aprovados; criar os acessos e associar o nome exato da folha para que essas fisioterapeutas vejam as respetivas sessões. Não enviar convites antes de autorização do utilizador.
 
-A migração inicial está em `supabase/migrations/`. A função de sincronização tem testes com linhas fictícias em `supabase/functions/_shared/sync-core.test.js`. A verificação JWT da plataforma está desligada apenas para esta função em `supabase/config.jsonc`; a função valida um JWT de utilizador ou uma chave secreta através de `withSupabase`.
+O login de administrador e o isolamento por fisioterapeuta foram validados com dados fictícios em 14/12/2026. A função aceita apenas JWT de administrador ou chave interna autenticada por `withSupabase`; a verificação JWT legada da plataforma está desligada apenas para esta função. Uma chamada sem credenciais foi recusada. Os privilégios do papel interno `service_role` estão documentados na segunda migração SQL.
 
-No projeto atual, a migração inicial foi aplicada pelo editor SQL do Supabase. O histórico de migrações do CLI ainda precisa de ser alinhado antes de usar `supabase db push`.
+**Atenção operacional:** a folha Google de origem tinha uma permissão `anyone` com edição quando foi inspecionada. Não alterar essa partilha sem confirmar o efeito na VivusApp 26. O código da sincronização usa apenas acesso de leitura; a partilha da folha deve ser revista separadamente para garantir a privacidade da origem.
+
+A migração inicial e a correção de privilégios estão em `supabase/migrations/`. A função de sincronização tem testes com linhas fictícias em `supabase/functions/_shared/sync-core.test.js`. As migrações foram aplicadas pelo editor SQL do Supabase; o histórico do CLI ainda precisa de ser alinhado antes de usar `supabase db push`. Nunca guardar chaves no repositório.
 
 ## Desenvolvimento
 

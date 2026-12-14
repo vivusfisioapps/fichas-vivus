@@ -5,7 +5,7 @@ import "./workspace.css";
 
 const BASE = "/fichas-vivus/";
 const PAGE_SIZE = 50;
-const TEST_ENVIRONMENT = true;
+const TEST_ENVIRONMENT = false;
 const root = document.querySelector("#app");
 const demo = import.meta.env.DEV && new URLSearchParams(location.search).has("demo");
 const kindNames = { avaliacao: "Ficha de Avaliação", sessao: "Plano de Sessão" };
