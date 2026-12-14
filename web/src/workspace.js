@@ -403,7 +403,7 @@ function appendEditorFields(form, editor) {
 }
 function editorView(main) {
   const editor = state.editor;
-  const panel = el("section", "workspace-editor");
+  const panel = el("section", editor.kind === "sessao" ? "workspace-editor workspace-editor--session" : "workspace-editor");
   const head = el("div", "workspace-editor-head");
   head.append(button("← Voltar", "workspace-back", () => leaveEditor()));
   head.append(el("span", "workspace-badge", editor.form ? "Em edição" : "Por criar"));
@@ -411,7 +411,7 @@ function editorView(main) {
     el("p", "workspace-editor-patient", editor.session.patientName || "Pessoa sem nome"));
   panel.append(el("p", "workspace-editor-context",
     `${dateLabel(editor.session.startsAtLocal)} · ${editor.session.service || "Sessão"} · ${editor.session.therapistName || "Fisioterapeuta por associar"}`));
-  const form = el("form", "workspace-form");
+  const form = el("form", editor.kind === "sessao" ? "workspace-form workspace-form--session" : "workspace-form");
   form.addEventListener("submit", (event) => { event.preventDefault(); saveEditor(); });
   appendEditorFields(form, editor);
   if (editor.kind === "sessao") appendExerciseGroups(form, editor);
