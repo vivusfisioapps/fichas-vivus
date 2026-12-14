@@ -14,7 +14,7 @@ As fichas e as sessões da nova app são guardadas no projeto Supabase `qlmynrfs
 
 ## Estado da integração
 
-A folha Google Sheets da VivusApp 26 continua a ser a origem das sessões. O login de administrador e o isolamento por fisioterapeuta foram validados com dados fictícios em 14/12/2026. A função `sync-sessions` ainda precisa de uma conta de serviço Google com acesso de leitura à folha, dos segredos `SOURCE_SHEET_ID` e `GOOGLE_SERVICE_ACCOUNT_JSON` no projeto Supabase e de uma execução agendada a cada hora. Nunca guardar a credencial Google no repositório.
+A folha Google Sheets da VivusApp 26 continua a ser a origem das sessões. O login de administrador e o isolamento por fisioterapeuta foram validados com dados fictícios em 14/12/2026. A função `sync-sessions` está publicada e `SOURCE_SHEET_ID` está configurado no projeto Supabase. Faltam a conta de serviço Google com acesso de leitura, o segredo `GOOGLE_SERVICE_ACCOUNT_JSON`, a configuração de autenticação para chamadas agendadas e a execução de hora a hora. Nunca guardar a credencial Google no repositório.
 
 A versão publicada apresenta apenas sessões fictícias nesta fase. O botão de sincronização está oculto até a função e as credenciais da folha estarem configuradas. Para ativar a agenda real, configurar os segredos, publicar e testar a função, remover os registos fictícios, agendar a sincronização e alterar `TEST_ENVIRONMENT` em `web/src/workspace.js`.
 
