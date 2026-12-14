@@ -49,6 +49,17 @@ html:not([data-access="granted"]):not([data-access-page]) body::before { content
 .access-tile strong { font: 700 15px 'Plus Jakarta Sans', system-ui, sans-serif; }
 .access-tile span { color: #64748b; font-size: 12px; line-height: 1.4; }
 .access-logout { margin-top: 20px; }
+.access-tile-button { width: 100%; text-align: left; font: 700 15px 'Plus Jakarta Sans', system-ui, sans-serif; cursor: pointer; }
+.access-back { margin-bottom: 24px; }
+.access-manage-section + .access-manage-section { margin-top: 30px; padding-top: 26px; border-top: 1px solid #e2e8f0; }
+.access-section-title { margin: 0 0 18px; font-size: 17px; line-height: 1.35; letter-spacing: -.02em; }
+.access-field { display: grid; gap: 8px; }
+.access-field-help { margin: 0; color: #64748b; font-size: 12px; line-height: 1.5; }
+.access-user-list { display: grid; gap: 10px; }
+.access-user { display: grid; gap: 5px; padding: 14px; border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; overflow-wrap: anywhere; }
+.access-user-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+.access-user-email, .access-user-source { color: #64748b; font-size: 12px; line-height: 1.45; }
+.access-error-text { margin: 0; color: #c24130; font-size: 13px; }
 [data-access-page="portal"] .access-panel { max-width: 560px; }
 
 @media (hover: hover) and (pointer: fine) {

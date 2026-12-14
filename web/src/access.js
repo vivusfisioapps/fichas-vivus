@@ -11,6 +11,7 @@ const page = document.documentElement.dataset.accessPage || "guard";
 const app = document.querySelector("#access-app");
 let loginMethod = "password";
 let passwordFormOpen = false;
+let accessManagerOpen = false;
 
 function node(tag, className, value) {
   const item = document.createElement(tag);
@@ -263,6 +264,105 @@ function showError() {
   panel.append(button("Tentar novamente", "access-button access-primary", () => location.reload()));
 }
 
+function accessField(id, labelText, type = "text") {
+  const field = node("div", "access-field");
+  const label = node("label", "access-label", labelText);
+  label.htmlFor = id;
+  const input = node("input", "access-input");
+  input.id = id;
+  input.name = id;
+  input.type = type;
+  input.required = true;
+  input.autocomplete = type === "email" ? "email" : "off";
+  if (type === "email") input.inputMode = "email";
+  field.append(label, input);
+  return { field, input };
+}
+
+async function showAccessManager(user, profile) {
+  const panel = shell("Gerir acessos", "Adicione fisioterapeutas à lista de pessoas autorizadas.");
+  panel.append(button("Voltar ao meu espaço", "access-button access-secondary access-back", () => {
+    accessManagerOpen = false;
+    showPortal(user, profile);
+  }));
+  const section = node("section", "access-manage-section");
+  section.append(node("h2", "access-section-title", "Novo acesso"));
+  const form = node("form", "access-form");
+  const email = accessField("manage-email", "E-mail profissional", "email");
+  const displayName = accessField("manage-name", "Nome da fisioterapeuta");
+  const therapistName = accessField("manage-therapist", "Nome na lista de sessões");
+  email.input.maxLength = 254;
+  displayName.input.maxLength = 120;
+  therapistName.input.setAttribute("list", "manage-therapist-options");
+  therapistName.input.maxLength = 120;
+  const suggestions = node("datalist", "");
+  suggestions.id = "manage-therapist-options";
+  const help = node("p", "access-field-help", "Use o nome da coluna «fisioterapeuta» da lista de sessões. O primeiro acesso depende do envio de email no Supabase.");
+  const save = node("button", "access-button access-primary", "Adicionar acesso");
+  save.type = "submit";
+  form.append(email.field, displayName.field, therapistName.field, suggestions, help, save);
+  section.append(form);
+  const listSection = node("section", "access-manage-section");
+  listSection.append(node("h2", "access-section-title", "Pessoas com acesso"));
+  const list = node("div", "access-user-list");
+  list.setAttribute("aria-live", "polite");
+  listSection.append(list);
+  panel.append(section, listSection);
+
+  async function loadUsers() {
+    list.replaceChildren(node("p", "access-field-help", "A carregar acessos…"));
+    const { data, error } = await supabase.from("profiles")
+      .select("email,display_name,role,therapist_name,active").order("display_name");
+    if (error) {
+      list.replaceChildren(node("p", "access-error-text", "Não foi possível carregar os acessos."));
+      return;
+    }
+    list.replaceChildren();
+    for (const person of data ?? []) {
+      const card = node("div", "access-user");
+      const heading = node("div", "access-user-heading");
+      heading.append(node("strong", "", person.display_name || person.email),
+        node("span", "access-role", person.role === "admin" ? "Admin" : person.active ? "Ativo" : "Inativo"));
+      card.append(heading, node("span", "access-user-email", person.email));
+      if (person.therapist_name) card.append(node("span", "access-user-source", `Sessões: ${person.therapist_name}`));
+      list.append(card);
+    }
+    if (!data?.length) list.append(node("p", "access-field-help", "Ainda não existem acessos."));
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    save.disabled = true;
+    try {
+      const { data, error } = await supabase.functions.invoke("manage-access", { body: {
+        email: email.input.value.trim(), displayName: displayName.input.value.trim(),
+        therapistName: therapistName.input.value.trim()
+      } });
+      if (error || !data?.created) {
+        const status = error?.context?.status ?? data?.status;
+        throw new Error(status === 409 ? "Este e-mail ou nome de fisioterapeuta já está associado a um acesso."
+          : "Não foi possível adicionar o acesso. Verifique os dados e tente novamente.");
+      }
+      form.reset();
+      notice(section, "Acesso adicionado. A fisioterapeuta poderá pedir um link por e-mail para definir a sua palavra-passe.");
+      await loadUsers();
+      supabase.functions.invoke("sync-sessions", { body: {} }).catch(() => {});
+    } catch (error) {
+      notice(section, error.message, true);
+    } finally {
+      save.disabled = false;
+    }
+  });
+  loadUsers();
+  const { data: sessions } = await supabase.from("sessions").select("therapist_name").limit(1000);
+  for (const name of new Set((sessions ?? []).map((row) => row.therapist_name?.trim()).filter(Boolean))) {
+    const option = node("option", "");
+    option.value = name;
+    suggestions.append(option);
+  }
+}
+
 function showPortal(user, profile) {
   const isAdmin = profile.role === "admin";
   const panel = shell("O seu espaço", "Aceda à agenda e às fichas em edição.");
@@ -279,6 +379,13 @@ function showPortal(user, profile) {
   legacy.href = BASE;
   legacy.append(node("strong", "", "Protótipo antigo"), node("span", "", "Exportação original com dados fictícios"));
   links.append(fichas, agenda, legacy);
+  if (isAdmin) {
+    const manage = button("Gerir acessos", "access-tile access-tile-button", () => {
+      accessManagerOpen = true;
+      showAccessManager(user, profile);
+    });
+    links.append(manage);
+  }
   panel.append(account, links, button("Definir ou alterar palavra-passe", "access-button access-secondary access-password-action", () => {
     passwordFormOpen = true;
     showPasswordSetup(user, profile);
@@ -300,6 +407,7 @@ async function updateAccess() {
     } else if (!profile) showPending(user);
     else if (page === "login") enterApp();
     else if (passwordFormOpen) showPasswordSetup(user, profile);
+    else if (accessManagerOpen && profile.role === "admin") showAccessManager(user, profile);
     else showPortal(user, profile);
   } catch { if (page === "guard") toLogin(); else showError(); }
 }

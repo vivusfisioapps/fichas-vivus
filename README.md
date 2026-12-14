@@ -9,6 +9,7 @@ Cópia de desenvolvimento da app de fichas da VivusFisio, publicada em `https://
 - Ao abrir uma sessão, a ficha fica editável. Só é criada na base ao guardar. Depois passa para «Em edição». Sair com alterações por guardar pede confirmação.
 - `/clinica/` abre a lista de fichas em edição do mesmo espaço de trabalho.
 - `/inicio/` reúne os acessos. O protótipo antigo da raiz usa apenas dados fictícios e armazenamento local do navegador.
+- Em `/inicio/`, o administrador pode abrir «Gerir acessos», consultar os perfis e adicionar uma fisioterapeuta por email e pelo nome exato da lista de sessões. A função `manage-access` cria a conta Auth sem palavra-passe e o perfil com papel `therapist`; nenhuma chave secreta chega ao navegador. A primeira entrada é por link de email e a própria pessoa define a palavra-passe. O envio para endereços externos exige SMTP próprio no Supabase.
 
 O registo livre está desativado no Supabase. O email autenticado tem de corresponder ao email de um perfil ativo; as políticas da base aplicam esta regra a sessões e fichas. Cada utilizador aprovado define a sua palavra-passe após entrar uma vez por link. O mínimo é 12 caracteres e a alteração de palavra-passe requer uma sessão recente.
 
