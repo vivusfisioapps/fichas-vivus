@@ -88,7 +88,7 @@ function shell(title, description) {
   markImage.src = vivusMark;
   markImage.alt = "";
   mark.append(markImage);
-  header.append(mark, node("span", "access-brand", "VivusFisio"), node("span", "access-tagline", "Fisioterapia Domiciliária"));
+  header.append(mark, node("span", "access-brand", "VivusFisio"));
   const panel = node("section", "access-panel");
   panel.append(node("h1", "access-title", title), node("p", "access-description", description));
   layout.append(header, panel);
@@ -113,6 +113,12 @@ function button(text, className, action) {
 
 function showLogin() {
   const panel = shell("Iniciar sessão", "Receba um link de acesso no seu e-mail profissional.");
+  const query = new URLSearchParams(location.search);
+  const fragment = new URLSearchParams(location.hash.slice(1));
+  const loginError = query.get("error_code") || fragment.get("error_code");
+  if (loginError) notice(panel, loginError === "otp_expired"
+    ? "Este link expirou ou já foi usado. Peça um novo link abaixo e abra o mais recente."
+    : "Não foi possível concluir a entrada. Peça um novo link abaixo.", true);
   const form = node("form", "access-form");
   const label = node("label", "access-label", "E-mail");
   label.htmlFor = "access-email";
@@ -137,9 +143,11 @@ function showLogin() {
         emailRedirectTo: `${location.origin}${LOGIN}`, shouldCreateUser: false
       } });
       if (error) throw error;
-      notice(panel, "Se esta conta estiver autorizada, receberá um link para entrar. Abra-o neste telemóvel.");
+      notice(panel, "Link pedido. Procure um email de Supabase Auth com o assunto «Your sign-in link» na caixa de entrada, Spam ou Promoções. Abra o link no mesmo telemóvel.");
     } catch (error) {
-      notice(panel, "Não foi possível enviar o link. Tente novamente mais tarde.", true);
+      notice(panel, error?.status === 429
+        ? "Foram pedidos demasiados links. Aguarde alguns minutos antes de tentar novamente."
+        : "Não foi possível enviar o link. Verifique a ligação à internet e tente novamente.", true);
     } finally {
       send.disabled = false;
     }

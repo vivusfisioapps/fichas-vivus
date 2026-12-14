@@ -144,11 +144,10 @@ function card(item, isForm) {
   return card;
 }
 function overview(main) {
-  const heading = el("div", "workspace-heading");
+  const heading = el("div", state.view === "agenda" ? "workspace-heading workspace-heading--agenda" : "workspace-heading");
   heading.append(el("h1", "", state.view === "agenda" ? "Agenda" : "Fichas em edição"));
-  heading.append(el("p", "", state.view === "agenda"
-    ? "Sessões de hoje em diante, sem cancelamento e ainda sem ficha guardada."
-    : "Fichas já guardadas para continuar a preencher."));
+  if (state.view === "documentos")
+    heading.append(el("p", "", "Fichas já guardadas para continuar a preencher."));
   main.append(heading);
   if (state.view === "agenda" && state.syncText) main.append(el("p", "workspace-sync", state.syncText));
   if (state.view === "agenda" && state.profile.role === "admin" && !demo && !TEST_ENVIRONMENT)
