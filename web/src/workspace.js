@@ -5,6 +5,7 @@ import "./workspace.css";
 
 const BASE = "/fichas-vivus/";
 const PAGE_SIZE = 50;
+const TEST_ENVIRONMENT = true;
 const root = document.querySelector("#app");
 const demo = import.meta.env.DEV && new URLSearchParams(location.search).has("demo");
 const kindNames = { avaliacao: "Ficha de Avaliação", sessao: "Plano de Sessão" };
@@ -146,7 +147,7 @@ function overview(main) {
     : "Fichas já guardadas para continuar a preencher."));
   main.append(heading);
   if (state.view === "agenda" && state.syncText) main.append(el("p", "workspace-sync", state.syncText));
-  if (state.view === "agenda" && state.profile.role === "admin" && !demo)
+  if (state.view === "agenda" && state.profile.role === "admin" && !demo && !TEST_ENVIRONMENT)
     main.append(button("Sincronizar agora", "workspace-secondary workspace-refresh", syncNow));
   if (state.error) main.append(el("p", "workspace-error", state.error));
   if (state.loading) main.append(el("p", "workspace-feedback", "A carregar…"));
@@ -310,6 +311,7 @@ function render() {
 }
 async function loadSyncTime() {
   if (demo) { state.syncText = "Pré-visualização com dados fictícios"; render(); return; }
+  if (TEST_ENVIRONMENT) { state.syncText = "Ambiente de testes · sessões fictícias. A sincronização com a VivusApp 26 ainda não está ativa."; render(); return; }
   try {
     const { data: result, error } = await supabase.from("sync_state").select("*").eq("id", "current").maybeSingle();
     if (error) throw error;

@@ -16,9 +16,13 @@ As fichas e as sessões da nova app são guardadas no projeto Supabase `qlmynrfs
 
 A folha Google Sheets continua a ser a origem das sessões. O código da função `sync-sessions` está em `supabase/functions/`, mas a leitura da folha só deve ser ativada depois de validar login e permissões com dados de teste. A função precisa de `SOURCE_SHEET_ID` e `GOOGLE_SERVICE_ACCOUNT_JSON` nos segredos do projeto. Nunca guardar a credencial Google no repositório.
 
+A versão publicada apresenta apenas sessões fictícias nesta fase. O botão de sincronização está oculto até a função e as credenciais da folha estarem configuradas. Para ativar a agenda real depois da validação, alterar `TEST_ENVIRONMENT` em `web/src/workspace.js`, configurar os segredos e publicar a função.
+
 A associação da sessão à fisioterapeuta vem do nome na coluna `fisioterapeuta` da folha, comparado com `profiles.therapist_name`. O administrador vê também sessões sem correspondência. A app carrega 50 sessões por página, sem ler a folha ao abrir.
 
 A migração inicial está em `supabase/migrations/`. A função de sincronização tem testes com linhas fictícias em `supabase/functions/_shared/sync-core.test.js`.
+
+No projeto atual, a migração inicial foi aplicada pelo editor SQL do Supabase. O histórico de migrações do CLI ainda precisa de ser alinhado antes de usar `supabase db push`.
 
 ## Desenvolvimento
 
