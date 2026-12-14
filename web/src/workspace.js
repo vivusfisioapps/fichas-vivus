@@ -26,7 +26,7 @@ const fields = {
 const state = {
   user: null, profile: null, view: location.pathname.includes("/clinica/") ? "documentos" : "agenda",
   sessions: [], forms: [], cursor: null, formCursor: null, more: false, formsMore: false, loading: false, error: "",
-  syncText: "", editor: null, hidden: false
+  syncText: "", editor: null, hidden: false, requestId: 0, syncing: false
 };
 
 function sessionFromRow(row) {
@@ -171,16 +171,42 @@ function overview(main) {
     heading.append(el("p", "", "Fichas já guardadas para continuar a preencher."));
   main.append(heading);
   if (state.view === "agenda" && state.syncText) main.append(el("p", "workspace-sync", state.syncText));
-  if (state.view === "agenda" && state.profile.role === "admin" && !demo && !TEST_ENVIRONMENT)
-    main.append(button("Sincronizar agora", "workspace-secondary workspace-refresh", syncNow));
-  if (state.error) main.append(el("p", "workspace-error", state.error));
+  if (state.view === "agenda" && state.profile.role === "admin" && !demo && !TEST_ENVIRONMENT) {
+    const refresh = button(state.syncing ? "A sincronizar…" : "Sincronizar agora", "workspace-secondary workspace-refresh", syncNow);
+    refresh.disabled = state.syncing;
+    main.append(refresh);
+  }
+  if (state.error) {
+    main.append(el("p", "workspace-error", state.error));
+    main.append(button("Tentar novamente", "workspace-secondary workspace-retry",
+      state.error === "Não foi possível sincronizar. Verifique a configuração do serviço."
+        ? syncNow
+        : () => {
+          if (state.view === "agenda") loadAgenda(true);
+          else loadForms(true);
+        }));
+  }
   if (state.loading) main.append(el("p", "workspace-feedback", "A carregar…"));
   const list = el("div", "workspace-list");
   const items = state.view === "agenda" ? state.sessions : state.forms;
   for (const item of items) list.append(card(item, state.view === "documentos"));
   main.append(list);
-  if (!state.loading && !state.error && items.length === 0)
-    main.append(el("p", "workspace-empty", state.view === "agenda" ? "Não há sessões por preencher." : "Ainda não há fichas em edição."));
+  if (!state.loading && !state.error && items.length === 0) {
+    const isAgenda = state.view === "agenda";
+    const empty = el("section", "workspace-empty");
+    empty.append(el("h2", "", isAgenda ? "Não há sessões por preencher" : "Ainda não há fichas em edição"));
+    empty.append(el("p", "", isAgenda
+      ? "Pode consultar as fichas já guardadas ou atualizar a agenda."
+      : "As fichas guardadas aparecem aqui. Consulte a Agenda para iniciar uma ficha."));
+    const actions = el("div", "workspace-empty-actions");
+    actions.append(button(isAgenda ? "Ver fichas em edição" : "Ir para a Agenda", "workspace-primary", () => setView(isAgenda ? "documentos" : "agenda")));
+    actions.append(button(isAgenda ? "Atualizar agenda" : "Atualizar fichas", "workspace-secondary", () => {
+      if (isAgenda) loadAgenda(true);
+      else loadForms(true);
+    }));
+    empty.append(actions);
+    main.append(empty);
+  }
   if (state.view === "agenda" && state.more)
     main.append(button("Carregar mais sessões", "workspace-secondary workspace-more", () => loadAgenda(false)));
   if (state.view === "documentos" && state.formsMore)
@@ -350,20 +376,21 @@ async function loadSyncTime() {
   render();
 }
 async function syncNow() {
-  if (state.loading) return;
-  state.loading = true;
+  if (state.syncing) return;
+  state.syncing = true;
   state.error = "";
   render();
   try {
     const { error } = await supabase.functions.invoke("sync-sessions");
     if (error) throw error;
-    state.loading = false;
-    await Promise.all([loadSyncTime(), loadAgenda(true)]);
-  } catch { state.error = "Não foi possível sincronizar. Verifique a configuração do serviço."; }
-  finally { state.loading = false; render(); }
+    if (state.view === "agenda") await Promise.all([loadSyncTime(), loadAgenda(true)]);
+    else await loadSyncTime();
+  } catch {
+    if (state.view === "agenda") state.error = "Não foi possível sincronizar. Verifique a configuração do serviço.";
+  } finally { state.syncing = false; render(); }
 }
 async function loadAgenda(reset) {
-  if (state.loading) return;
+  const requestId = ++state.requestId;
   state.loading = true;
   state.error = "";
   if (reset) { state.sessions = []; state.cursor = null; state.more = false; }
@@ -382,19 +409,23 @@ async function loadAgenda(reset) {
         .range(state.cursor ?? 0, (state.cursor ?? 0) + PAGE_SIZE - 1);
       if (state.profile.role !== "admin") request = request.eq("therapist_uid", state.user.id);
       const { data: result, error } = await request;
+      if (requestId !== state.requestId) return;
       if (error) throw error;
       state.sessions.push(...result.map(sessionFromRow));
       state.cursor = (state.cursor ?? 0) + result.length;
       state.more = result.length === PAGE_SIZE;
     }
-  } catch { state.error = "Não foi possível carregar a agenda. Verifique a ligação e volte a tentar."; }
-  finally { state.loading = false; render(); }
+  } catch {
+    if (requestId === state.requestId) state.error = "Não foi possível carregar a agenda. Verifique a ligação e volte a tentar.";
+  } finally {
+    if (requestId === state.requestId) { state.loading = false; render(); }
+  }
 }
 async function loadForms(reset) {
-  if (state.loading) return;
+  const requestId = ++state.requestId;
   state.loading = true;
   state.error = "";
-    if (reset && !demo) { state.forms = []; state.formCursor = 0; state.formsMore = false; }
+  if (reset && !demo) { state.forms = []; state.formCursor = 0; state.formsMore = false; }
   render();
   try {
     if (demo) state.forms = state.forms.filter((item) => state.profile.role === "admin" || item.therapistUid === state.user.id);
@@ -404,13 +435,17 @@ async function loadForms(reset) {
         .range(state.formCursor ?? 0, (state.formCursor ?? 0) + PAGE_SIZE - 1);
       if (state.profile.role !== "admin") request = request.eq("therapist_uid", state.user.id);
       const { data: result, error } = await request;
+      if (requestId !== state.requestId) return;
       if (error) throw error;
       state.forms.push(...result.map(formFromRow));
       state.formCursor = (state.formCursor ?? 0) + result.length;
       state.formsMore = result.length === PAGE_SIZE;
     }
-  } catch { state.error = "Não foi possível carregar as fichas. Verifique a ligação e volte a tentar."; }
-  finally { state.loading = false; render(); }
+  } catch {
+    if (requestId === state.requestId) state.error = "Não foi possível carregar as fichas. Verifique a ligação e volte a tentar.";
+  } finally {
+    if (requestId === state.requestId) { state.loading = false; render(); }
+  }
 }
 function demoSessions() {
   const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
@@ -457,5 +492,11 @@ if (demo) {
     render();
     if (state.view === "agenda") { loadSyncTime(); loadAgenda(true); }
     else loadForms(true);
-  } catch { root.replaceChildren(el("main", "workspace-loading", "Não foi possível validar o acesso. Volte a carregar a página.")); }
+  } catch {
+    const errorPage = el("main", "workspace-loading");
+    errorPage.append(el("h1", "", "Não foi possível validar o acesso"),
+      el("p", "", "Verifique a ligação e tente novamente."),
+      button("Tentar novamente", "workspace-primary", () => location.reload()));
+    root.replaceChildren(errorPage);
+  }
 })();

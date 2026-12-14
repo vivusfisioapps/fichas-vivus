@@ -42,9 +42,14 @@ button:disabled { opacity: .6; cursor: wait; }
 .workspace-card-foot .workspace-primary { flex: none; }
 .workspace-card-action { display: inline-flex; align-items: center; justify-content: center; }
 .workspace-refresh { margin-bottom: 20px; }
+.workspace-retry { margin: 0 0 20px; }
 .workspace-more { margin-top: 24px; }
 .workspace-feedback, .workspace-empty, .workspace-error, .workspace-success { margin: 18px 0; font-size: 14px; line-height: 1.5; }
 .workspace-empty { padding: 22px; border: 1px solid #e2e8f0; border-radius: 16px; background: #fff; color: #64748b; }
+.workspace-empty h2 { margin: 0; color: #0f172a; font-size: 17px; line-height: 1.35; }
+.workspace-empty p { margin: 8px 0 0; }
+.workspace-empty-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.workspace-empty-actions button { min-width: min(100%, 180px); }
 .workspace-error { color: #b42318; }
 .workspace-success { color: #0d7a57; }
 .workspace-loading { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 24px; text-align: center; }

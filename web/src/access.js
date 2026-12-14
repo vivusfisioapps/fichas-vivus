@@ -314,7 +314,8 @@ async function showAccessManager(user, profile) {
     const { data, error } = await supabase.from("profiles")
       .select("email,display_name,role,therapist_name,active").order("display_name");
     if (error) {
-      list.replaceChildren(node("p", "access-error-text", "Não foi possível carregar os acessos."));
+      list.replaceChildren(node("p", "access-error-text", "Não foi possível carregar os acessos."),
+        button("Tentar novamente", "access-button access-secondary", loadUsers));
       return;
     }
     list.replaceChildren();
