@@ -14,13 +14,13 @@ As fichas e as sessões da nova app são guardadas no projeto Supabase `qlmynrfs
 
 ## Estado da integração
 
-A folha Google Sheets continua a ser a origem das sessões. O código da função `sync-sessions` está em `supabase/functions/`, mas a leitura da folha só deve ser ativada depois de validar login e permissões com dados de teste. A função precisa de `SOURCE_SHEET_ID` e `GOOGLE_SERVICE_ACCOUNT_JSON` nos segredos do projeto. Nunca guardar a credencial Google no repositório.
+A folha Google Sheets da VivusApp 26 continua a ser a origem das sessões. O login de administrador e o isolamento por fisioterapeuta foram validados com dados fictícios em 14/12/2026. A função `sync-sessions` ainda precisa de uma conta de serviço Google com acesso de leitura à folha, dos segredos `SOURCE_SHEET_ID` e `GOOGLE_SERVICE_ACCOUNT_JSON` no projeto Supabase e de uma execução agendada a cada hora. Nunca guardar a credencial Google no repositório.
 
-A versão publicada apresenta apenas sessões fictícias nesta fase. O botão de sincronização está oculto até a função e as credenciais da folha estarem configuradas. Para ativar a agenda real depois da validação, alterar `TEST_ENVIRONMENT` em `web/src/workspace.js`, configurar os segredos e publicar a função.
+A versão publicada apresenta apenas sessões fictícias nesta fase. O botão de sincronização está oculto até a função e as credenciais da folha estarem configuradas. Para ativar a agenda real, configurar os segredos, publicar e testar a função, remover os registos fictícios, agendar a sincronização e alterar `TEST_ENVIRONMENT` em `web/src/workspace.js`.
 
 A associação da sessão à fisioterapeuta vem do nome na coluna `fisioterapeuta` da folha, comparado com `profiles.therapist_name`. O administrador vê também sessões sem correspondência. A app carrega 50 sessões por página, sem ler a folha ao abrir.
 
-A migração inicial está em `supabase/migrations/`. A função de sincronização tem testes com linhas fictícias em `supabase/functions/_shared/sync-core.test.js`.
+A migração inicial está em `supabase/migrations/`. A função de sincronização tem testes com linhas fictícias em `supabase/functions/_shared/sync-core.test.js`. A verificação JWT da plataforma está desligada apenas para esta função em `supabase/config.jsonc`; a função valida um JWT de utilizador ou uma chave secreta através de `withSupabase`.
 
 No projeto atual, a migração inicial foi aplicada pelo editor SQL do Supabase. O histórico de migrações do CLI ainda precisa de ser alinhado antes de usar `supabase db push`.
 

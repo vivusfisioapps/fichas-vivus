@@ -1,8 +1,13 @@
 import { withSupabase } from "npm:@supabase/server@1.10.0";
-import { rowsToSessions, todayInLisbon } from "../_shared/sync-core.js";
+import { rowsToSessions, todayInLisbon } from "./sync-core.js";
 
-const SHEET_RANGE = "sessoes!A2:P";
+const SHEET_RANGE = "sessoes!A1:P";
 const SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets.readonly";
+const SHEET_COLUMNS = [
+  "codigosessao", "codigonegocios", "codigolead", "codigocontacto",
+  "nome", "servico", "negocio", "concelho", "telefone", "numerosessao",
+  "fechada", "fisioterapeuta", "data", "horasessao", "datahora", "estadosessao"
+];
 
 function encodeBase64Url(bytes: Uint8Array): string {
   let binary = "";
@@ -51,7 +56,11 @@ async function sourceRows(): Promise<unknown[][]> {
   const response = await fetch(url, { headers: { authorization: `Bearer ${token}` } });
   if (!response.ok) throw new Error(`Google Sheets respondeu ${response.status}`);
   const body = await response.json();
-  return body.values ?? [];
+  const [header, ...rows] = body.values ?? [];
+  if (!header || SHEET_COLUMNS.some((column, index) => String(header[index] ?? "").trim() !== column)) {
+    throw new Error("A estrutura da folha de sessões mudou");
+  }
+  return rows;
 }
 
 export default {

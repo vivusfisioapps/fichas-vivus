@@ -6,7 +6,7 @@ import {
   sessionStatus,
   sheetDateTime,
   therapistKey
-} from "./sync-core.js";
+} from "../sync-sessions/sync-core.js";
 
 test("lê a data serial da folha como hora local", () => {
   assert.equal(sheetDateTime(46370.770833333336), "2026-12-14T18:30");
