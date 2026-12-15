@@ -12,6 +12,7 @@
     "preview": "vite preview --host 127.0.0.1"
   },
   "dependencies": {
+    "@fontsource-variable/lexend": "^5.3.1",
     "@supabase/supabase-js": "2.120.0"
   },
   "devDependencies": {

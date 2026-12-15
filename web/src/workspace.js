@@ -28,7 +28,7 @@ const state = {
   user: null, profile: null, view: location.pathname.includes("/clinica/") ? "documentos" : "agenda",
   sessions: [], forms: [], cursor: null, formCursor: null, more: false, formsMore: false, loading: false, error: "",
   syncText: "", editor: null, requestId: 0, syncing: false,
-  filters: { agenda: "sessao", documentos: "all" }
+  filters: { agenda: "sessao", documentos: "sessao" }
 };
 
 function sessionFromRow(row) {
@@ -62,22 +62,6 @@ function button(label, className, action) {
   node.type = "button";
   node.addEventListener("click", action);
   return node;
-}
-function navigationIcon(view) {
-  const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  icon.setAttribute("viewBox", "0 0 24 24");
-  icon.setAttribute("fill", "none");
-  icon.setAttribute("stroke", "currentColor");
-  icon.setAttribute("stroke-width", "1.8");
-  icon.setAttribute("stroke-linecap", "round");
-  icon.setAttribute("stroke-linejoin", "round");
-  icon.setAttribute("aria-hidden", "true");
-  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  path.setAttribute("d", view === "agenda"
-    ? "M7 3v3m10-3v3M4 9h16M6 5h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm2 8h3m-3 4h3m3-4h2"
-    : "M7 3h7l4 4v13a1 1 0 0 1-1 1H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm7 0v5h5M9 13h6m-6 4h6");
-  icon.append(path);
-  return icon;
 }
 function todayLisbon() {
   return new Intl.DateTimeFormat("sv-SE", {
@@ -123,7 +107,7 @@ function setFilter(kind) {
 }
 function header() {
   const head = el("header", "workspace-header");
-  const row = el("div", "workspace-header-row");
+  const inner = el("div", "workspace-header-inner");
   const brand = el("a", "workspace-brand");
   brand.href = `${BASE}inicio/`;
   const logo = el("img");
@@ -138,20 +122,19 @@ function header() {
     await supabase.auth.signOut();
     location.replace(`${BASE}entrar/`);
   });
-  row.append(identity, logout);
   const nav = el("nav", "workspace-nav");
   nav.setAttribute("aria-label", "Navegação principal");
   for (const [view, label] of [["agenda", "Agenda"], ["documentos", "Em edição"]]) {
-    const item = button("", state.view === view ? "is-active" : "", () => setView(view));
-    item.append(navigationIcon(view), el("span", "", label));
+    const item = button(label, state.view === view ? "is-active" : "", () => setView(view));
     if (state.view === view) item.setAttribute("aria-current", "page");
     nav.append(item);
   }
-  head.append(row, nav);
+  inner.append(identity, nav, logout);
+  head.append(inner);
   return head;
 }
 function card(item, isForm) {
-  const card = el("article", "workspace-card");
+  const card = el("article", "workspace-row");
   const actionLabel = isForm ? "Continuar edição" : "Abrir ficha";
   const patientName = item.patientName || "Pessoa sem nome";
   let opening = false;
@@ -173,105 +156,114 @@ function card(item, isForm) {
     }
   });
   const kind = isForm ? item.type : formKind(item);
-  const top = el("div", "workspace-card-top");
-  const badges = el("div", "workspace-card-badges");
-  badges.append(el("span", `workspace-badge workspace-type-badge workspace-type-badge--${kind}`,
-    kind === "avaliacao" ? "Avaliação" : "Sessão"));
-  if (isForm) badges.append(el("span", "workspace-badge", "Em edição"));
-  top.append(el("time", "workspace-date", dateLabel(item.startsAtLocal)), badges);
-  card.append(top, el("h2", "", patientName));
-  const description = isForm
-    ? `${kindNames[item.type] || "Ficha"} · ${item.service || item.sessionCode}`
-    : [item.service || item.businessType || "Sessão", item.sessionNumber ? `Sessão ${item.sessionNumber}` : ""].filter(Boolean).join(" · ");
-  card.append(el("p", "workspace-card-meta", description));
-  const foot = el("div", "workspace-card-foot");
-  foot.append(el("span", "", item.therapistUid
-    ? item.therapistName
-    : `${item.therapistName || "Fisioterapeuta por associar"} · sem conta associada`));
-  const action = el("span", "workspace-primary workspace-card-action", actionLabel);
+  const leading = el("div", "workspace-row-leading");
+  leading.append(el("time", "workspace-row-date", dateLabel(item.startsAtLocal)));
+  leading.append(el("span", "workspace-row-kind", isForm
+    ? kind === "avaliacao" ? "Avaliação em edição" : "Plano em edição"
+    : kind === "avaliacao" ? "Avaliação" : item.sessionNumber ? `Sessão ${item.sessionNumber}` : "Sessão"));
+  const details = el("div", "workspace-row-details");
+  details.append(el("h2", "", patientName));
+  details.append(el("p", "", [
+    item.service || item.businessType || "Serviço por confirmar",
+    item.therapistName || "Fisioterapeuta por associar",
+    !item.therapistUid && "sem conta associada"
+  ].filter(Boolean).join(" · ")));
+  const action = el("span", "workspace-primary workspace-row-action", isForm ? "Continuar" : "Abrir");
   action.setAttribute("aria-hidden", "true");
-  foot.append(action);
-  card.append(foot);
+  card.append(leading, details, action);
   return card;
 }
 function overview(main) {
-  const heading = el("div", state.view === "agenda" ? "workspace-heading workspace-heading--agenda" : "workspace-heading");
+  const isAgenda = state.view === "agenda";
+  const toolbar = el("div", isAgenda ? "workspace-toolbar workspace-toolbar--agenda" : "workspace-toolbar workspace-toolbar--documents");
+  const heading = el("div", "workspace-heading");
+  if (isAgenda && state.syncText) heading.append(el("p", "workspace-sync workspace-sync--desktop", state.syncText));
   const headingRow = el("div", "workspace-heading-row");
-  headingRow.append(el("h1", "", state.view === "agenda" ? "Agenda" : "Fichas em edição"));
-  if (state.view === "agenda" && state.profile.role === "admin" && !demo && !TEST_ENVIRONMENT) {
-    const refresh = button(state.syncing ? "A sincronizar…" : "Sincronizar agora", "workspace-secondary workspace-refresh", syncNow);
-    refresh.disabled = state.syncing;
-    headingRow.append(refresh);
-  }
+  headingRow.append(el("h1", "", isAgenda ? "Agenda" : "Fichas em edição"));
   heading.append(headingRow);
-  if (state.view === "documentos")
+  if (!isAgenda)
     heading.append(el("p", "", "Fichas já guardadas para continuar a preencher."));
-  main.append(heading);
-  const filters = el("div", state.view === "agenda" ? "workspace-filters workspace-filters--agenda" : "workspace-filters");
+  const controls = el("div", "workspace-controls");
+  const filters = el("div", isAgenda ? "workspace-filters workspace-filters--agenda" : "workspace-filters");
   filters.setAttribute("role", "group");
   filters.setAttribute("aria-label", "Filtrar por tipo de ficha");
-  const filterOptions = state.view === "agenda"
-    ? [["sessao", "Sessões"], ["avaliacao", "Avaliações"]]
-    : [["all", "Todas"], ["sessao", "Sessões"], ["avaliacao", "Avaliações"]];
+  const filterOptions = [["sessao", "Sessões"], ["avaliacao", "Avaliações"]];
   for (const [kind, label] of filterOptions) {
     const filter = button(label, state.filters[state.view] === kind ? "is-active" : "", () => setFilter(kind));
     filter.setAttribute("aria-pressed", String(state.filters[state.view] === kind));
     filters.append(filter);
   }
-  main.append(filters);
-  if (state.view === "agenda" && state.syncText) main.append(el("p", "workspace-sync", state.syncText));
+  controls.append(filters);
+  if (isAgenda && state.profile.role === "admin" && !demo && !TEST_ENVIRONMENT) {
+    const refresh = button(state.syncing ? "A sincronizar…" : "Sincronizar", "workspace-secondary workspace-refresh", syncNow);
+    refresh.disabled = state.syncing;
+    controls.append(refresh);
+  }
+  toolbar.append(heading, controls);
+  main.append(toolbar);
+  if (isAgenda && state.syncText) main.append(el("p", "workspace-sync workspace-sync--mobile", state.syncText));
+  const layout = el("div", isAgenda ? "workspace-results-layout workspace-results-layout--agenda" : "workspace-results-layout");
+  const results = el("div", "workspace-results");
   if (state.error) {
-    main.append(el("p", "workspace-error", state.error));
-    main.append(button("Tentar novamente", "workspace-secondary workspace-retry",
+    results.append(el("p", "workspace-error", state.error));
+    results.append(button("Tentar novamente", "workspace-secondary workspace-retry",
       state.error === "Não foi possível sincronizar. Verifique a configuração do serviço."
         ? syncNow
         : () => {
-          if (state.view === "agenda") loadAgenda(true);
+          if (isAgenda) loadAgenda(true);
           else loadForms(true);
         }));
   }
-  if (state.loading) main.append(el("p", "workspace-feedback", "A carregar…"));
+  if (state.loading) results.append(el("p", "workspace-feedback", "A carregar…"));
   const list = el("div", "workspace-list");
-  const items = (state.view === "agenda" ? state.sessions : state.forms).filter((item) =>
-    state.filters[state.view] === "all" ||
-    (state.view === "agenda" ? formKind(item) : item.type) === state.filters[state.view]);
-  for (const item of items) list.append(card(item, state.view === "documentos"));
-  main.append(list);
+  const items = (isAgenda ? state.sessions : state.forms).filter((item) =>
+    (isAgenda ? formKind(item) : item.type) === state.filters[state.view]);
+  for (const item of items) list.append(card(item, !isAgenda));
+  results.append(list);
   if (!state.loading && !state.error && items.length === 0) {
-    const isAgenda = state.view === "agenda";
     const filter = state.filters[state.view];
-    const filtered = filter !== "all";
+    const otherKind = filter === "sessao" ? "avaliacao" : "sessao";
     const empty = el("section", "workspace-empty");
-    const title = filtered
-      ? filter === "avaliacao"
-        ? isAgenda ? "Não há avaliações por preencher" : "Não há avaliações em edição"
-        : isAgenda ? "Não há sessões por preencher" : "Não há planos de sessão em edição"
-      : isAgenda ? "Não há sessões por preencher" : "Ainda não há fichas em edição";
+    const title = filter === "avaliacao"
+      ? isAgenda ? "Não há avaliações por preencher" : "Não há avaliações em edição"
+      : isAgenda ? "Não há sessões por preencher" : "Não há planos de sessão em edição";
     empty.append(el("h2", "", title));
     empty.append(el("p", "", isAgenda
       ? "Pode consultar o outro tipo de ficha ou atualizar a agenda."
-      : filtered
-        ? "Pode consultar todas as fichas ou atualizar esta lista."
-        : "As fichas guardadas aparecem aqui. Consulte a Agenda para iniciar uma ficha."));
+      : "Pode consultar o outro tipo de ficha ou atualizar esta lista."));
     const actions = el("div", "workspace-empty-actions");
-    actions.append(isAgenda
-      ? button(filter === "sessao" ? "Ver avaliações" : "Ver sessões", "workspace-primary",
-        () => setFilter(filter === "sessao" ? "avaliacao" : "sessao"))
-      : filtered
-      ? button("Ver todas", "workspace-primary", () => setFilter("all"))
-      : button("Ir para a Agenda", "workspace-primary", () => setView("agenda")));
+    actions.append(button(otherKind === "avaliacao" ? "Ver avaliações" : "Ver sessões",
+      "workspace-primary", () => setFilter(otherKind)));
     actions.append(button(isAgenda ? "Atualizar agenda" : "Atualizar fichas", "workspace-secondary", () => {
       if (isAgenda) loadAgenda(true);
       else loadForms(true);
     }));
     empty.append(actions);
-    main.append(empty);
+    results.append(empty);
   }
-  if (state.view === "agenda" && state.more)
-    main.append(button(state.filters.agenda === "avaliacao" ? "Carregar mais avaliações" : "Carregar mais sessões",
+  if (isAgenda && state.more)
+    results.append(button(state.filters.agenda === "avaliacao" ? "Carregar mais avaliações" : "Carregar mais sessões",
       "workspace-secondary workspace-more", () => loadAgenda(false)));
-  if (state.view === "documentos" && state.formsMore)
-    main.append(button("Carregar mais fichas", "workspace-secondary workspace-more", () => loadForms(false)));
+  if (!isAgenda && state.formsMore)
+    results.append(button("Carregar mais fichas", "workspace-secondary workspace-more", () => loadForms(false)));
+  layout.append(results);
+  if (isAgenda) {
+    const summary = el("aside", "workspace-summary");
+    summary.setAttribute("aria-label", "Resumo da agenda");
+    summary.append(el("span", "workspace-summary-label", "Resumo da agenda"));
+    const noun = state.filters.agenda === "avaliacao"
+      ? items.length === 1 ? "avaliação" : "avaliações"
+      : items.length === 1 ? "sessão" : "sessões";
+    summary.append(el("strong", "workspace-summary-count", `${items.length} ${noun}`));
+    summary.append(el("span", "workspace-summary-caption", items.length === 1 ? "carregada nesta lista" : "carregadas nesta lista"));
+    const summaryDetails = el("div", "workspace-summary-details");
+    summaryDetails.append(el("span", "", "Tipo de ficha"),
+      el("strong", "", state.filters.agenda === "avaliacao" ? "Avaliações" : "Sessões"));
+    if (state.more) summaryDetails.append(el("span", "", "Mais registos"), el("strong", "", "Por carregar"));
+    summary.append(summaryDetails);
+    layout.append(summary);
+  }
+  main.append(layout);
 }
 function markDirty() {
   state.editor.dirty = JSON.stringify(state.editor.content) !== JSON.stringify(state.editor.savedContent);

@@ -1,22 +1,16 @@
-@font-face {
-  font-family: "Plus Jakarta Sans";
-  font-style: normal;
-  font-weight: 300 800;
-  font-display: swap;
-  src: url("./fonts/jakarta-normal.woff2") format("woff2");
-}
+@import "@fontsource-variable/lexend";
 
 :root {
-  --vivus-canvas: #fafbfc;
-  --vivus-surface: #fff;
-  --vivus-ink: #0f172a;
-  --vivus-muted: #64748b;
-  --vivus-meta: #94a3b8;
-  --vivus-border: #e2e8f0;
-  --vivus-primary: #0a382e;
-  --vivus-focus: #0d7a57;
+  --vivus-canvas: #eff7f5;
+  --vivus-surface: #daebe7;
+  --vivus-ink: #0f2e2a;
+  --vivus-muted: #2e5953;
+  --vivus-meta: #54736e;
+  --vivus-border: #b9d8d1;
+  --vivus-primary: #0f2e2a;
+  --vivus-focus: #246a5e;
   --vivus-danger: #c24130;
-  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  font-family: "Lexend Variable", system-ui, sans-serif;
   font-size: 14px;
   font-variant-numeric: tabular-nums;
   background: var(--vivus-canvas);
