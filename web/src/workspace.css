@@ -26,6 +26,7 @@ button:disabled { opacity: .6; cursor: wait; }
 .workspace-heading h1, .workspace-editor h1 { margin: 0; font-size: 28px; line-height: 1.2; letter-spacing: -.03em; }
 .workspace-heading p { max-width: 680px; margin: 8px 0 0; color: #475569; font-size: 14px; line-height: 1.5; }
 .workspace-filters { width: max-content; max-width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0 0 18px; padding: 4px; border-radius: 14px; background: #f1f5f9; }
+.workspace-filters--agenda { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .workspace-filters button { min-height: 44px; padding: 8px 14px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: #475569; font-size: 13px; font-weight: 600; }
 .workspace-filters button.is-active { border-color: #e2e8f0; background: #fff; color: #0a382e; box-shadow: 0 1px 3px #0f172a0d; font-weight: 700; }
 .workspace-sync { margin: 0 0 18px; line-height: 1.5; color: #64748b; font-size: 12px; }

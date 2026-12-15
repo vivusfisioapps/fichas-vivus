@@ -28,7 +28,7 @@ const state = {
   user: null, profile: null, view: location.pathname.includes("/clinica/") ? "documentos" : "agenda",
   sessions: [], forms: [], cursor: null, formCursor: null, more: false, formsMore: false, loading: false, error: "",
   syncText: "", editor: null, requestId: 0, syncing: false,
-  filters: { agenda: "all", documentos: "all" }
+  filters: { agenda: "sessao", documentos: "all" }
 };
 
 function sessionFromRow(row) {
@@ -207,10 +207,13 @@ function overview(main) {
   if (state.view === "documentos")
     heading.append(el("p", "", "Fichas já guardadas para continuar a preencher."));
   main.append(heading);
-  const filters = el("div", "workspace-filters");
+  const filters = el("div", state.view === "agenda" ? "workspace-filters workspace-filters--agenda" : "workspace-filters");
   filters.setAttribute("role", "group");
   filters.setAttribute("aria-label", "Filtrar por tipo de ficha");
-  for (const [kind, label] of [["all", "Todas"], ["sessao", "Sessões"], ["avaliacao", "Avaliações"]]) {
+  const filterOptions = state.view === "agenda"
+    ? [["sessao", "Sessões"], ["avaliacao", "Avaliações"]]
+    : [["all", "Todas"], ["sessao", "Sessões"], ["avaliacao", "Avaliações"]];
+  for (const [kind, label] of filterOptions) {
     const filter = button(label, state.filters[state.view] === kind ? "is-active" : "", () => setFilter(kind));
     filter.setAttribute("aria-pressed", String(state.filters[state.view] === kind));
     filters.append(filter);
@@ -245,15 +248,18 @@ function overview(main) {
         : isAgenda ? "Não há sessões por preencher" : "Não há planos de sessão em edição"
       : isAgenda ? "Não há sessões por preencher" : "Ainda não há fichas em edição";
     empty.append(el("h2", "", title));
-    empty.append(el("p", "", filtered
-      ? "Pode consultar todas as fichas ou atualizar esta lista."
-      : isAgenda
-        ? "Pode consultar as fichas já guardadas ou atualizar a agenda."
+    empty.append(el("p", "", isAgenda
+      ? "Pode consultar o outro tipo de ficha ou atualizar a agenda."
+      : filtered
+        ? "Pode consultar todas as fichas ou atualizar esta lista."
         : "As fichas guardadas aparecem aqui. Consulte a Agenda para iniciar uma ficha."));
     const actions = el("div", "workspace-empty-actions");
-    actions.append(filtered
+    actions.append(isAgenda
+      ? button(filter === "sessao" ? "Ver avaliações" : "Ver sessões", "workspace-primary",
+        () => setFilter(filter === "sessao" ? "avaliacao" : "sessao"))
+      : filtered
       ? button("Ver todas", "workspace-primary", () => setFilter("all"))
-      : button(isAgenda ? "Ver fichas em edição" : "Ir para a Agenda", "workspace-primary", () => setView(isAgenda ? "documentos" : "agenda")));
+      : button("Ir para a Agenda", "workspace-primary", () => setView("agenda")));
     actions.append(button(isAgenda ? "Atualizar agenda" : "Atualizar fichas", "workspace-secondary", () => {
       if (isAgenda) loadAgenda(true);
       else loadForms(true);
@@ -262,7 +268,8 @@ function overview(main) {
     main.append(empty);
   }
   if (state.view === "agenda" && state.more)
-    main.append(button("Carregar mais sessões", "workspace-secondary workspace-more", () => loadAgenda(false)));
+    main.append(button(state.filters.agenda === "avaliacao" ? "Carregar mais avaliações" : "Carregar mais sessões",
+      "workspace-secondary workspace-more", () => loadAgenda(false)));
   if (state.view === "documentos" && state.formsMore)
     main.append(button("Carregar mais fichas", "workspace-secondary workspace-more", () => loadForms(false)));
 }
