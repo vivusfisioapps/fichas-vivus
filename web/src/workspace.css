@@ -1,6 +1,9 @@
 :root { font-family: 'Lexend Variable', system-ui, sans-serif; color: #0f2e2a; background: #eff7f5; font-synthesis: none; -webkit-text-size-adjust: 100%; }
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; }
+@media (pointer: coarse), (max-width: 767px) {
+  html, body { max-width: 100%; overflow-x: clip; overscroll-behavior: none; touch-action: pan-y; }
+}
 button, input, textarea { font: inherit; }
 button { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 button:disabled { opacity: .6; cursor: wait; }
@@ -80,6 +83,7 @@ button:disabled { opacity: .6; cursor: wait; }
 .workspace-field { display: grid; gap: 8px; color: #0f2e2a; font-size: 13px; font-weight: 600; }
 .workspace-field input, .workspace-field textarea { display: block; width: 100%; min-width: 0; min-height: 44px; padding: 12px; border: 1px solid #b9d8d1; border-radius: 12px; background: #eff7f5; color: #0f2e2a; font-size: 16px; font-weight: 400; scroll-margin-block: 20px; }
 .workspace-field textarea { min-height: 100px; line-height: 1.5; resize: vertical; }
+html[data-keyboard-open="true"] .workspace-field textarea { max-height: max(100px, calc(var(--keyboard-viewport-height) - 72px)); }
 .workspace-exercises { display: grid; gap: 14px; min-width: 0; }
 .workspace-exercises h2 { margin: 0; color: #0f2e2a; font-size: 17px; line-height: 1.35; }
 .workspace-exercise-list { display: grid; gap: 12px; }

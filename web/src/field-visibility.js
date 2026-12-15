@@ -6,3 +6,10 @@ export function scrollDistanceToShowField(rect, viewportTop, viewportHeight, mar
   if (rect.top < visibleTop) return rect.top - visibleTop;
   return 0;
 }
+
+export function keyboardGeometry(layoutHeight, baselineHeight, viewportHeight, viewportTop = 0) {
+  const heightLost = Math.max(0, baselineHeight - viewportHeight);
+  const coveredBottom = Math.max(0, layoutHeight - viewportHeight - viewportTop);
+  const isOpen = Math.max(heightLost, coveredBottom) >= 120;
+  return { isOpen, inset: isOpen ? Math.ceil(coveredBottom) : 0 };
+}

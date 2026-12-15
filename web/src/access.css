@@ -27,7 +27,7 @@ html:not([data-access="granted"]):not([data-access-page]) body::before { content
 .access-password-action { margin-top: 20px; }
 .access-password-back { margin-top: 16px; }
 .access-label { color: #0f2e2a; font-size: 12px; font-weight: 600; }
-.access-input { width: 100%; height: 44px; padding: 10px 13px; border: 1px solid #b9d8d1; border-radius: 12px; background: #eff7f5; color: #0f2e2a; font-size: 16px; scroll-margin-block: 20px; }
+[data-access-page] .access-input { width: 100%; height: 44px; padding: 10px 13px; border: 1px solid #b9d8d1; border-radius: 12px; background: #eff7f5; color: #0f2e2a; font-size: 16px; scroll-margin-block: 20px; }
 .access-input::placeholder { color: #54736e; }
 .access-password-input { padding-right: 86px; }
 .access-button { width: 100%; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 11px 15px; border-radius: 12px; font-size: 14px; font-weight: 700; }
@@ -74,4 +74,9 @@ html:not([data-access="granted"]):not([data-access-page]) body::before { content
   .access-layout { justify-content: flex-start; padding: 32px 16px calc(38px + env(safe-area-inset-bottom) + var(--keyboard-inset, 0px)); }
   .access-header { margin-bottom: 24px; }
   .access-panel { padding: 24px 20px; }
+}
+
+@media (pointer: coarse), (max-width: 767px) {
+  html, body { max-width: 100%; overflow-x: clip; overscroll-behavior: none; touch-action: pan-y; }
+  html[data-keyboard-open="true"] .access-layout { justify-content: flex-start; }
 }
