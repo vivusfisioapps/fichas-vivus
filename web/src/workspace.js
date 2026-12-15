@@ -73,6 +73,15 @@ function dateLabel(value) {
   const [year, month, date] = day.split("-");
   return year && month && date ? `${date}/${month}/${year} · ${time}` : "Data por confirmar";
 }
+function mobileDateLabel(value) {
+  const [day, time = ""] = String(value || "").split("T");
+  if (!time) return "Data por confirmar";
+  if (day === todayLisbon()) return time;
+  const [year, month, date] = day.split("-");
+  if (!year || !month || !date) return "Data por confirmar";
+  const yearSuffix = year === todayLisbon().slice(0, 4) ? "" : `/${year.slice(-2)}`;
+  return `${date}/${month}${yearSuffix} · ${time}`;
+}
 function formKind(session) {
   if (session.kind) return session.kind;
   const label = `${session.businessType || ""} ${session.service || ""}`.toLowerCase();
@@ -157,17 +166,25 @@ function card(item, isForm) {
   });
   const kind = isForm ? item.type : formKind(item);
   const leading = el("div", "workspace-row-leading");
-  leading.append(el("time", "workspace-row-date", dateLabel(item.startsAtLocal)));
+  const fullDate = el("time", "workspace-row-date workspace-row-date--desktop", dateLabel(item.startsAtLocal));
+  const mobileDate = el("time", "workspace-row-date workspace-row-date--mobile", mobileDateLabel(item.startsAtLocal));
+  if (item.startsAtLocal) {
+    fullDate.dateTime = item.startsAtLocal;
+    mobileDate.dateTime = item.startsAtLocal;
+  }
+  leading.append(fullDate, mobileDate);
   leading.append(el("span", "workspace-row-kind", isForm
     ? kind === "avaliacao" ? "Avaliação em edição" : "Plano em edição"
     : kind === "avaliacao" ? "Avaliação" : item.sessionNumber ? `Sessão ${item.sessionNumber}` : "Sessão"));
   const details = el("div", "workspace-row-details");
   details.append(el("h2", "", patientName));
-  details.append(el("p", "", [
+  const context = el("p");
+  context.append(document.createTextNode([
     item.service || item.businessType || "Serviço por confirmar",
-    item.therapistName || "Fisioterapeuta por associar",
-    !item.therapistUid && "sem conta associada"
-  ].filter(Boolean).join(" · ")));
+    item.therapistName || "Fisioterapeuta por associar"
+  ].join(" · ")));
+  if (!item.therapistUid) context.append(el("span", "workspace-row-mapping", " · sem conta associada"));
+  details.append(context);
   const action = el("span", "workspace-primary workspace-row-action", isForm ? "Continuar" : "Abrir");
   action.setAttribute("aria-hidden", "true");
   card.append(leading, details, action);
@@ -201,7 +218,12 @@ function overview(main) {
   }
   toolbar.append(heading, controls);
   main.append(toolbar);
-  if (isAgenda && state.syncText) main.append(el("p", "workspace-sync workspace-sync--mobile", state.syncText));
+  if (isAgenda && state.syncText) {
+    const mobileSync = state.syncText
+      .replace(/^Última atualização:\s*/, "")
+      .replace(/ fisioterapeutas sem conta associada$/, " fisioterapeutas sem conta");
+    main.append(el("p", "workspace-sync workspace-sync--mobile", mobileSync));
+  }
   const layout = el("div", isAgenda ? "workspace-results-layout workspace-results-layout--agenda" : "workspace-results-layout");
   const results = el("div", "workspace-results");
   if (state.error) {
