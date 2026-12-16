@@ -301,7 +301,11 @@ function leaveEditor() {
 function startEditor(session, form = null) {
   const kind = form?.type || formKind(session);
   const content = editorContent(kind, form?.content || {});
-  state.editor = { session, form, kind, content, savedContent: cloneContent(content), dirty: false, saving: false, error: "", notice: "" };
+  state.editor = {
+    session, form, kind, content, savedContent: cloneContent(content), dirty: false,
+    saving: false, error: "", notice: "", registryOpen: true,
+    openExercises: new Set(content.exerciseGroups?.length > 1 ? [content.exerciseGroups.length - 1] : [])
+  };
   history.pushState({ editor: true }, "", `${location.pathname}${location.search}#ficha=${encodeURIComponent(session.id)}`);
   render();
 }
@@ -338,6 +342,24 @@ async function openForm(form) {
     startEditor(session, current);
   } catch { state.error = "Não foi possível abrir esta ficha."; render(); }
 }
+function accordionToggle(title, summary, open, onToggle, panelId) {
+  const toggle = button("", "workspace-accordion-toggle", () => {
+    const expanded = toggle.getAttribute("aria-expanded") !== "true";
+    toggle.setAttribute("aria-expanded", String(expanded));
+    toggle.closest(".workspace-accordion").classList.toggle("is-open", expanded);
+    toggle.querySelector(".workspace-accordion-action").textContent = expanded ? "Fechar" : "Abrir";
+    onToggle(expanded);
+  });
+  toggle.setAttribute("aria-controls", panelId);
+  toggle.setAttribute("aria-expanded", String(open));
+  toggle.append(el("span", "workspace-accordion-copy"));
+  toggle.firstChild.append(el("strong", "", title), el("span", "workspace-accordion-summary", summary));
+  toggle.append(el("span", "workspace-accordion-action", open ? "Fechar" : "Abrir"));
+  return toggle;
+}
+function exerciseSummary(value) {
+  return String(value || "").trim().split(/\r?\n/)[0] || "Por preencher";
+}
 function appendExerciseGroups(form, editor) {
   const section = el("section", "workspace-exercises");
   section.append(el("h2", "", "Exercícios e técnicas"));
@@ -351,21 +373,32 @@ function appendExerciseGroups(form, editor) {
     help.hidden = ready;
   };
   editor.content.exerciseGroups.forEach((groupContent, index) => {
-    const group = el("section", "workspace-exercise-group");
+    const group = el("section", `workspace-exercise-group workspace-accordion${editor.openExercises.has(index) ? " is-open" : ""}`);
+    const panelId = `exercise-group-${index}`;
+    const toggle = accordionToggle(`Exercício ou técnica ${index + 1}`,
+      exerciseSummary(groupContent.exercise), editor.openExercises.has(index), (expanded) => {
+        if (expanded) editor.openExercises.add(index);
+        else editor.openExercises.delete(index);
+      }, panelId);
+    group.append(toggle);
+    const panel = el("div", "workspace-accordion-panel workspace-exercise-panel");
+    panel.id = panelId;
     const heading = el("div", "workspace-exercise-heading");
     heading.append(el("h3", "", `Exercício ou técnica ${index + 1}`));
     if (editor.content.exerciseGroups.length > 1) {
       const remove = button("Remover", "workspace-secondary workspace-exercise-remove", () => {
         editor.content.exerciseGroups.splice(index, 1);
+        editor.openExercises = new Set([Math.min(index, editor.content.exerciseGroups.length - 1)]);
         markDirty();
         render();
         const nextIndex = Math.min(index, editor.content.exerciseGroups.length - 1);
-        root.querySelector(`[name="exerciseGroups[${nextIndex}].exercise"]`)?.focus();
+        if (!window.matchMedia("(max-width: 767px)").matches)
+          root.querySelector(`[name="exerciseGroups[${nextIndex}].exercise"]`)?.focus();
       });
       remove.setAttribute("aria-label", `Remover exercício ou técnica ${index + 1}`);
       heading.append(remove);
     }
-    group.append(heading);
+    panel.append(heading);
     for (const [key, label] of [["exercise", "Exercício ou técnica"], ["observation", "Observação"]]) {
       const field = el("label", "workspace-field");
       field.append(el("span", "", label));
@@ -376,21 +409,27 @@ function appendExerciseGroups(form, editor) {
       control.addEventListener("input", () => {
         groupContent[key] = control.value;
         markDirty();
-        if (key === "exercise") updateAddState();
+        if (key === "exercise") {
+          toggle.querySelector(".workspace-accordion-summary").textContent = exerciseSummary(control.value);
+          updateAddState();
+        }
       });
       field.append(control);
-      group.append(field);
+      panel.append(field);
     }
+    group.append(panel);
     list.append(group);
   });
   section.append(list);
   add = button("+ Adicionar exercício ou técnica", "workspace-secondary workspace-add-exercise", () => {
     if (!canAddExerciseGroup(editor.content.exerciseGroups)) return;
     editor.content.exerciseGroups.push({ exercise: "", observation: "" });
+    editor.openExercises = new Set([editor.content.exerciseGroups.length - 1]);
     markDirty();
     render();
     const index = editor.content.exerciseGroups.length - 1;
-    root.querySelector(`[name="exerciseGroups[${index}].exercise"]`)?.focus();
+    if (!window.matchMedia("(max-width: 767px)").matches)
+      root.querySelector(`[name="exerciseGroups[${index}].exercise"]`)?.focus();
   });
   help = el("p", "workspace-exercise-help", "Preencha o exercício ou técnica anterior para adicionar outro.");
   section.append(add, help);
@@ -405,8 +444,18 @@ function appendEditorFields(form, editor) {
     ["Intervenção", fields.avaliacao.slice(8, 10)]
   ] : [["Registo da sessão", fields.sessao]];
   for (const [title, definitions] of groups) {
-    const section = el("section", "workspace-form-section");
+    const isSession = editor.kind === "sessao";
+    const section = el("section", isSession
+      ? `workspace-form-section workspace-session-registry workspace-accordion${editor.registryOpen ? " is-open" : ""}`
+      : "workspace-form-section");
     section.append(el("h2", "", title));
+    const panel = isSession ? el("div", "workspace-accordion-panel workspace-registry-panel") : section;
+    if (isSession) {
+      panel.id = "session-registry-panel";
+      const summary = editor.content.homework?.trim() ? "TPC preenchido · Sintomas" : "TPC · Sintomas";
+      section.append(accordionToggle(title, summary, editor.registryOpen,
+        (expanded) => { editor.registryOpen = expanded; }, panel.id));
+    }
     for (const [key, label, type] of definitions) {
       const wrap = el("label", "workspace-field");
       wrap.append(el("span", "", label));
@@ -415,10 +464,17 @@ function appendEditorFields(form, editor) {
       else control.rows = 4;
       control.name = key;
       control.value = editor.content[key] || "";
-      control.addEventListener("input", () => { editor.content[key] = control.value; markDirty(); });
+      control.addEventListener("input", () => {
+        editor.content[key] = control.value;
+        markDirty();
+        if (isSession && key === "homework")
+          section.querySelector(".workspace-accordion-summary").textContent =
+            control.value.trim() ? "TPC preenchido · Sintomas" : "TPC · Sintomas";
+      });
       wrap.append(control);
-      section.append(wrap);
+      panel.append(wrap);
     }
+    if (isSession) section.append(panel);
     form.append(section);
   }
 }
@@ -441,7 +497,9 @@ function editorView(main) {
   const save = el("button", "workspace-primary workspace-save", editor.saving ? "A guardar…" : "Guardar ficha");
   save.type = "submit";
   save.disabled = editor.saving;
-  form.append(save);
+  const saveBar = el("div", "workspace-save-bar");
+  saveBar.append(save);
+  form.append(saveBar);
   panel.append(form);
   main.append(panel);
 }
@@ -495,7 +553,8 @@ async function saveEditor() {
 }
 function render() {
   if (!state.user || !state.profile) { root.replaceChildren(el("main", "workspace-loading", "A verificar acesso…")); return; }
-  const shell = el("div", "workspace-shell");
+  const shell = el("div", state.editor?.kind === "sessao"
+    ? "workspace-shell workspace-shell--session-editor" : "workspace-shell");
   shell.append(header());
   const main = el("main", "workspace-main");
   if (state.editor) editorView(main);
