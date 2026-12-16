@@ -1,5 +1,8 @@
 import { supabase } from "./supabase.js";
 import { canAddExerciseGroup, cloneContent, normalizeSessionContent } from "./session-content.js";
+import { canAddEvaluationGroup, normalizeEvaluationContent } from "./evaluation-content.js";
+import notoRegular from "@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff?url";
+import notoBold from "@fontsource/noto-sans/files/noto-sans-latin-700-normal.woff?url";
 import "./touch-keyboard.js";
 import vivusMark from "./assets/logo-vivus.png";
 import "./vivus-design.css";
@@ -7,6 +10,7 @@ import "./workspace.css";
 
 const BASE = "/fichas-vivus/";
 const PAGE_SIZE = 50;
+const PDF_BUCKET = "fichas-vivus-documentos";
 const TEST_ENVIRONMENT = false;
 const root = document.querySelector("#app");
 const demo = import.meta.env.DEV && new URLSearchParams(location.search).has("demo");
@@ -25,10 +29,12 @@ const fields = {
   ]
 };
 const state = {
-  user: null, profile: null, view: location.pathname.includes("/clinica/") ? "documentos" : "agenda",
+  user: null, profile: null, view: location.pathname.includes("/clinica/")
+    ? new URLSearchParams(location.search).get("estado") === "fechadas" ? "fechadas" : "documentos"
+    : "agenda",
   sessions: [], forms: [], cursor: null, formCursor: null, more: false, formsMore: false, loading: false, error: "",
   syncText: "", editor: null, requestId: 0, syncing: false,
-  filters: { agenda: "sessao", documentos: "sessao" }
+  filters: { agenda: "sessao", documentos: "sessao", fechadas: "sessao" }
 };
 
 function sessionFromRow(row) {
@@ -47,7 +53,8 @@ function formFromRow(row) {
     therapistUid: row.therapist_uid, therapistName: row.therapist_name,
     patientName: row.patient_name, service: row.service,
     startsAtLocal: row.starts_at_local, type: row.type, status: row.status,
-    content: row.content, createdAt: row.created_at, updatedAt: row.updated_at
+    content: row.content, pdfPath: row.pdf_path, closedAt: row.closed_at,
+    createdAt: row.created_at, updatedAt: row.updated_at
   };
 }
 
@@ -92,13 +99,17 @@ function emptyContent(kind) {
 }
 function editorContent(kind, stored = {}) {
   const content = { ...emptyContent(kind), ...stored };
-  return kind === "sessao" ? normalizeSessionContent(content) : content;
+  return kind === "sessao" ? normalizeSessionContent(content) : normalizeEvaluationContent(content);
 }
 function allowedSession(session) {
   return state.profile.role === "admin" || session.therapistUid === state.user.id;
 }
 function route(view) {
-  return `${BASE}${view === "agenda" ? "agenda" : "clinica"}/${demo ? `?demo=1&role=${state.profile.role}` : ""}`;
+  const search = new URLSearchParams();
+  if (view === "fechadas") search.set("estado", "fechadas");
+  if (demo) { search.set("demo", "1"); search.set("role", state.profile.role); }
+  const query = search.toString();
+  return `${BASE}${view === "agenda" ? "agenda" : "clinica"}/${query ? `?${query}` : ""}`;
 }
 function setView(view) {
   if (state.editor && !leaveEditor()) return;
@@ -133,7 +144,7 @@ function header() {
   });
   const nav = el("nav", "workspace-nav");
   nav.setAttribute("aria-label", "Navegação principal");
-  for (const [view, label] of [["agenda", "Agenda"], ["documentos", "Em edição"]]) {
+  for (const [view, label] of [["agenda", "Agenda"], ["documentos", "Em edição"], ["fechadas", "Fechadas"]]) {
     const item = button(label, state.view === view ? "is-active" : "", () => setView(view));
     if (state.view === view) item.setAttribute("aria-current", "page");
     nav.append(item);
@@ -144,7 +155,8 @@ function header() {
 }
 function card(item, isForm) {
   const card = el("article", "workspace-row");
-  const actionLabel = isForm ? "Continuar edição" : "Abrir ficha";
+  const isClosed = isForm && item.status === "fechada";
+  const actionLabel = isClosed ? "Consultar ficha fechada" : isForm ? "Continuar edição" : "Abrir ficha";
   const patientName = item.patientName || "Pessoa sem nome";
   let opening = false;
   const open = async () => {
@@ -174,7 +186,8 @@ function card(item, isForm) {
   }
   leading.append(fullDate, mobileDate);
   leading.append(el("span", "workspace-row-kind", isForm
-    ? kind === "avaliacao" ? "Avaliação em edição" : "Plano em edição"
+    ? kind === "avaliacao" ? isClosed ? "Avaliação fechada" : "Avaliação em edição"
+      : isClosed ? "Plano fechado" : "Plano em edição"
     : kind === "avaliacao" ? "Avaliação" : item.sessionNumber ? `Sessão ${item.sessionNumber}` : "Sessão"));
   const details = el("div", "workspace-row-details");
   details.append(el("h2", "", patientName));
@@ -185,21 +198,24 @@ function card(item, isForm) {
   ].join(" · ")));
   if (!item.therapistUid) context.append(el("span", "workspace-row-mapping", " · sem conta associada"));
   details.append(context);
-  const action = el("span", "workspace-primary workspace-row-action", isForm ? "Continuar" : "Abrir");
+  const action = el("span", "workspace-primary workspace-row-action", isClosed ? "Consultar" : isForm ? "Continuar" : "Abrir");
   action.setAttribute("aria-hidden", "true");
   card.append(leading, details, action);
   return card;
 }
 function overview(main) {
   const isAgenda = state.view === "agenda";
+  const isClosed = state.view === "fechadas";
   const toolbar = el("div", isAgenda ? "workspace-toolbar workspace-toolbar--agenda" : "workspace-toolbar workspace-toolbar--documents");
   const heading = el("div", "workspace-heading");
   if (isAgenda && state.syncText) heading.append(el("p", "workspace-sync workspace-sync--desktop", state.syncText));
   const headingRow = el("div", "workspace-heading-row");
-  headingRow.append(el("h1", "", isAgenda ? "Agenda" : "Fichas em edição"));
+  headingRow.append(el("h1", "", isAgenda ? "Agenda" : isClosed ? "Fichas fechadas" : "Fichas em edição"));
   heading.append(headingRow);
   if (!isAgenda)
-    heading.append(el("p", "", "Fichas já guardadas para continuar a preencher."));
+    heading.append(el("p", "", isClosed
+      ? "Fichas preparadas para a visita, com PDF privado."
+      : "Fichas já guardadas para continuar a preencher."));
   const controls = el("div", "workspace-controls");
   const filters = el("div", isAgenda ? "workspace-filters workspace-filters--agenda" : "workspace-filters");
   filters.setAttribute("role", "group");
@@ -239,7 +255,8 @@ function overview(main) {
   if (state.loading) results.append(el("p", "workspace-feedback", "A carregar…"));
   const list = el("div", "workspace-list");
   const items = (isAgenda ? state.sessions : state.forms).filter((item) =>
-    (isAgenda ? formKind(item) : item.type) === state.filters[state.view]);
+    (isAgenda ? formKind(item) : item.type) === state.filters[state.view] &&
+    (isAgenda || item.status === (isClosed ? "fechada" : "em_edicao")));
   for (const item of items) list.append(card(item, !isAgenda));
   results.append(list);
   if (!state.loading && !state.error && items.length === 0) {
@@ -247,8 +264,8 @@ function overview(main) {
     const otherKind = filter === "sessao" ? "avaliacao" : "sessao";
     const empty = el("section", "workspace-empty");
     const title = filter === "avaliacao"
-      ? isAgenda ? "Não há avaliações por preencher" : "Não há avaliações em edição"
-      : isAgenda ? "Não há sessões por preencher" : "Não há planos de sessão em edição";
+      ? isAgenda ? "Não há avaliações por preencher" : isClosed ? "Não há avaliações fechadas" : "Não há avaliações em edição"
+      : isAgenda ? "Não há sessões por preencher" : isClosed ? "Não há planos de sessão fechados" : "Não há planos de sessão em edição";
     empty.append(el("h2", "", title));
     empty.append(el("p", "", isAgenda
       ? "Pode consultar o outro tipo de ficha ou atualizar a agenda."
@@ -303,8 +320,9 @@ function startEditor(session, form = null) {
   const content = editorContent(kind, form?.content || {});
   state.editor = {
     session, form, kind, content, savedContent: cloneContent(content), dirty: false,
-    saving: false, error: "", notice: "", registryOpen: true,
-    openExercises: new Set(content.exerciseGroups?.length > 1 ? [content.exerciseGroups.length - 1] : [])
+    saving: false, closing: false, closed: form?.status === "fechada", error: "", notice: "", registryOpen: true,
+    openExercises: new Set(content.exerciseGroups?.length > 1 ? [content.exerciseGroups.length - 1] : kind === "avaliacao" ? [0] : []),
+    openTests: new Set([content.testGroups?.length ? content.testGroups.length - 1 : 0])
   };
   history.pushState({ editor: true }, "", `${location.pathname}${location.search}#ficha=${encodeURIComponent(session.id)}`);
   render();
@@ -385,7 +403,7 @@ function appendExerciseGroups(form, editor) {
     panel.id = panelId;
     const heading = el("div", "workspace-exercise-heading");
     heading.append(el("h3", "", `Exercício ou técnica ${index + 1}`));
-    if (editor.content.exerciseGroups.length > 1) {
+    if (!editor.closed && !editor.closing && editor.content.exerciseGroups.length > 1) {
       const remove = button("Remover", "workspace-secondary workspace-exercise-remove", () => {
         editor.content.exerciseGroups.splice(index, 1);
         editor.openExercises = new Set([Math.min(index, editor.content.exerciseGroups.length - 1)]);
@@ -406,6 +424,7 @@ function appendExerciseGroups(form, editor) {
       control.name = `exerciseGroups[${index}].${key}`;
       control.rows = 3;
       control.value = groupContent[key];
+      control.readOnly = editor.closed || editor.closing;
       control.addEventListener("input", () => {
         groupContent[key] = control.value;
         markDirty();
@@ -432,18 +451,84 @@ function appendExerciseGroups(form, editor) {
       root.querySelector(`[name="exerciseGroups[${index}].exercise"]`)?.focus();
   });
   help = el("p", "workspace-exercise-help", "Preencha o exercício ou técnica anterior para adicionar outro.");
-  section.append(add, help);
+  if (!editor.closed && !editor.closing) section.append(add, help);
   updateAddState();
   form.append(section);
 }
-function appendEditorFields(form, editor) {
-  const groups = editor.kind === "avaliacao" ? [
-    ["Dados gerais", fields.avaliacao.slice(0, 2)],
-    ["Situação clínica", fields.avaliacao.slice(2, 5)],
-    ["Avaliação física", [...fields.avaliacao.slice(5, 8), fields.avaliacao[10]]],
-    ["Intervenção", fields.avaliacao.slice(8, 10)]
-  ] : [["Registo da sessão", fields.sessao]];
-  for (const [title, definitions] of groups) {
+function appendEvaluationGroups(form, editor, config) {
+  const { contentKey, itemKey, title, singular, openSet } = config;
+  const section = el("section", "workspace-evaluation-groups");
+  section.append(el("h2", "", title));
+  const list = el("div", "workspace-evaluation-list");
+  let add;
+  let help;
+  const updateAddState = () => {
+    if (!add) return;
+    const ready = canAddEvaluationGroup(editor.content[contentKey], itemKey);
+    add.disabled = !ready;
+    help.hidden = ready;
+  };
+  editor.content[contentKey].forEach((groupContent, index) => {
+    const group = el("section", `workspace-evaluation-group workspace-accordion${openSet.has(index) ? " is-open" : ""}`);
+    const panelId = `${contentKey}-${index}`;
+    const toggle = accordionToggle(`${singular} ${index + 1}`,
+      exerciseSummary(groupContent[itemKey]), openSet.has(index), (expanded) => {
+        if (expanded) openSet.add(index);
+        else openSet.delete(index);
+      }, panelId);
+    const panel = el("div", "workspace-accordion-panel workspace-evaluation-panel");
+    panel.id = panelId;
+    const heading = el("div", "workspace-exercise-heading");
+    heading.append(el("h3", "", `${singular} ${index + 1}`));
+    if (!editor.closed && !editor.closing && editor.content[contentKey].length > 1) {
+      const remove = button("Remover", "workspace-secondary workspace-exercise-remove", () => {
+        editor.content[contentKey].splice(index, 1);
+        editor[contentKey === "testGroups" ? "openTests" : "openExercises"] =
+          new Set([Math.min(index, editor.content[contentKey].length - 1)]);
+        markDirty();
+        render();
+      });
+      remove.setAttribute("aria-label", `Remover ${singular.toLowerCase()} ${index + 1}`);
+      heading.append(remove);
+    }
+    panel.append(heading);
+    for (const [key, label] of [[itemKey, singular], ["observation", "Observação"]]) {
+      const field = el("label", "workspace-field");
+      field.append(el("span", "", label));
+      const control = el("textarea");
+      control.name = `${contentKey}[${index}].${key}`;
+      control.rows = 3;
+      control.value = groupContent[key];
+      control.readOnly = editor.closed || editor.closing;
+      control.addEventListener("input", () => {
+        groupContent[key] = control.value;
+        markDirty();
+        if (key === itemKey) {
+          toggle.querySelector(".workspace-accordion-summary").textContent = exerciseSummary(control.value);
+          updateAddState();
+        }
+      });
+      field.append(control);
+      panel.append(field);
+    }
+    group.append(toggle, panel);
+    list.append(group);
+  });
+  add = button(`+ Adicionar ${singular.toLowerCase()}`, "workspace-secondary workspace-add-exercise", () => {
+    if (!canAddEvaluationGroup(editor.content[contentKey], itemKey)) return;
+    editor.content[contentKey].push({ [itemKey]: "", observation: "" });
+    editor[contentKey === "testGroups" ? "openTests" : "openExercises"] =
+      new Set([editor.content[contentKey].length - 1]);
+    markDirty();
+    render();
+  });
+  help = el("p", "workspace-exercise-help", `Preencha o ${singular.toLowerCase()} anterior para adicionar outro.`);
+  section.append(list);
+  if (!editor.closed && !editor.closing) section.append(add, help);
+  updateAddState();
+  form.append(section);
+}
+function appendSimpleFieldSection(form, editor, title, definitions) {
     const isSession = editor.kind === "sessao";
     const section = el("section", isSession
       ? `workspace-form-section workspace-session-registry workspace-accordion${editor.registryOpen ? " is-open" : ""}`
@@ -464,6 +549,7 @@ function appendEditorFields(form, editor) {
       else control.rows = 4;
       control.name = key;
       control.value = editor.content[key] || "";
+      control.readOnly = editor.closed || editor.closing;
       control.addEventListener("input", () => {
         editor.content[key] = control.value;
         markDirty();
@@ -476,80 +562,222 @@ function appendEditorFields(form, editor) {
     }
     if (isSession) section.append(panel);
     form.append(section);
+}
+function appendEditorFields(form, editor) {
+  if (editor.kind === "sessao") {
+    appendSimpleFieldSection(form, editor, "Registo da sessão", fields.sessao);
+    return;
   }
+  appendSimpleFieldSection(form, editor, "Dados gerais", fields.avaliacao.slice(0, 2));
+  appendSimpleFieldSection(form, editor, "Situação clínica", fields.avaliacao.slice(2, 5));
+  appendSimpleFieldSection(form, editor, "Avaliação física", [fields.avaliacao[5]]);
+  appendEvaluationGroups(form, editor, {
+    contentKey: "testGroups", itemKey: "test", title: "Testes",
+    singular: "Teste", openSet: editor.openTests
+  });
+  appendEvaluationGroups(form, editor, {
+    contentKey: "exerciseGroups", itemKey: "exercise", title: "Exercícios",
+    singular: "Exercício", openSet: editor.openExercises
+  });
+  appendSimpleFieldSection(form, editor, "Palpação", [fields.avaliacao[10]]);
 }
 function editorView(main) {
   const editor = state.editor;
   const panel = el("section", editor.kind === "sessao" ? "workspace-editor workspace-editor--session" : "workspace-editor");
   const head = el("div", "workspace-editor-head");
   head.append(button("← Voltar", "workspace-back", () => leaveEditor()));
-  head.append(el("span", "workspace-badge", editor.form ? "Em edição" : "Por criar"));
+  head.append(el("span", "workspace-badge", editor.closed ? "Fechada" : editor.form ? "Em edição" : "Por criar"));
   panel.append(head, el("h1", "", kindNames[editor.kind]),
     el("p", "workspace-editor-patient", editor.session.patientName || "Pessoa sem nome"));
   panel.append(el("p", "workspace-editor-context",
     `${dateLabel(editor.session.startsAtLocal)} · ${editor.session.service || "Sessão"} · ${editor.session.therapistName || "Fisioterapeuta por associar"}`));
-  const form = el("form", editor.kind === "sessao" ? "workspace-form workspace-form--session" : "workspace-form");
+  if (editor.closed) {
+    const closed = el("div", "workspace-closed-banner");
+    closed.append(el("p", "", "Ficha fechada e preparada para a visita."),
+      button("Abrir PDF", "workspace-primary", () => openClinicalPdf(editor.form)));
+    panel.append(closed);
+  }
+  const form = el("form", editor.kind === "sessao"
+    ? "workspace-form workspace-form--session" : "workspace-form workspace-form--evaluation");
   form.addEventListener("submit", (event) => { event.preventDefault(); saveEditor(); });
   appendEditorFields(form, editor);
   if (editor.kind === "sessao") appendExerciseGroups(form, editor);
-  if (editor.error) form.append(el("p", "workspace-error", editor.error));
+  if (editor.error && editor.closed) panel.append(el("p", "workspace-error", editor.error));
+  else if (editor.error) form.append(el("p", "workspace-error", editor.error));
   if (editor.notice) form.append(el("p", "workspace-success", editor.notice));
-  const save = el("button", "workspace-primary workspace-save", editor.saving ? "A guardar…" : "Guardar ficha");
-  save.type = "submit";
-  save.disabled = editor.saving;
-  const saveBar = el("div", "workspace-save-bar");
-  saveBar.append(save);
-  form.append(saveBar);
+  if (!editor.closed) {
+    const save = el("button", "workspace-primary workspace-save", editor.saving && !editor.closing ? "A guardar…" : "Guardar ficha");
+    save.type = "submit";
+    save.disabled = editor.saving;
+    const close = button(editor.closing ? "A fechar…" : "Fechar e gerar PDF",
+      "workspace-secondary workspace-close", () => closeEditor());
+    close.disabled = editor.saving;
+    const saveBar = el("div", "workspace-save-bar");
+    saveBar.append(save, close);
+    form.append(saveBar);
+  }
   panel.append(form);
   main.append(panel);
 }
+function conflictError() {
+  const error = new Error("A ficha foi alterada noutra sessão. Volte à lista e abra-a novamente.");
+  error.code = "FORM_CONFLICT";
+  return error;
+}
+async function persistEditorContent(editor, content) {
+  if (!editor.form) {
+    const session = editor.session;
+    if (!demo) {
+      const { data: saved, error } = await supabase.from("clinical_forms")
+        .insert({ session_id: session.id, type: editor.kind, content }).select("*").single();
+      if (error) throw error;
+      editor.form = formFromRow(saved);
+    } else {
+      session.hasForm = true;
+      editor.form = {
+        id: session.id, sessionId: session.id, sessionCode: session.code,
+        therapistUid: session.therapistUid ?? null, therapistName: session.therapistName || "",
+        patientName: session.patientName || "", service: session.service || "",
+        startsAtLocal: session.startsAtLocal, type: editor.kind,
+        status: "em_edicao", content, updatedAt: new Date().toISOString()
+      };
+    }
+    state.sessions = state.sessions.filter((item) => item.id !== session.id);
+    state.forms.unshift(editor.form);
+    state.view = "documentos";
+    history.replaceState({ editor: true }, "", `${route("documentos")}#ficha=${encodeURIComponent(session.id)}`);
+  } else if (editor.dirty) {
+    if (!demo) {
+      let request = supabase.from("clinical_forms").update({ content })
+        .eq("session_id", editor.form.id).eq("status", "em_edicao");
+      if (editor.form.updatedAt) request = request.eq("updated_at", editor.form.updatedAt);
+      const { data: saved, error } = await request.select("*").maybeSingle();
+      if (error) throw error;
+      if (!saved) throw conflictError();
+      editor.form = formFromRow(saved);
+    } else {
+      editor.form.content = content;
+      editor.form.updatedAt = new Date().toISOString();
+    }
+    state.forms = state.forms.map((item) => item.id === editor.form.id ? editor.form : item);
+  }
+  editor.savedContent = cloneContent(content);
+  markDirty();
+  return editor.form;
+}
 async function saveEditor() {
   const editor = state.editor;
-  if (!editor || editor.saving) return;
+  if (!editor || editor.saving || editor.closed) return;
   editor.saving = true;
   editor.error = "";
   editor.notice = "";
   render();
   const content = cloneContent(editor.content);
   try {
-    if (!editor.form) {
-      const session = editor.session;
-      const form = {
-        sessionId: session.id, sessionCode: session.code,
-        therapistUid: session.therapistUid ?? null, therapistName: session.therapistName || "",
-        patientName: session.patientName || "", service: session.service || "",
-        startsAtLocal: session.startsAtLocal, type: editor.kind,
-        status: "em_edicao", content
-      };
-      if (!demo) {
-        const { data: saved, error } = await supabase.from("clinical_forms")
-          .insert({ session_id: session.id, type: editor.kind, content }).select("*").single();
-        if (error) throw error;
-        editor.form = formFromRow(saved);
-      } else session.hasForm = true;
-      if (demo) editor.form = { id: session.id, ...form };
-      state.sessions = state.sessions.filter((item) => item.id !== session.id);
-      state.forms.unshift(editor.form);
-      state.view = "documentos";
-      history.replaceState({ editor: true }, "", `${route("documentos")}#ficha=${encodeURIComponent(session.id)}`);
-    } else {
-      if (!demo) {
-        const { data: saved, error } = await supabase.from("clinical_forms")
-          .update({ content }).eq("session_id", editor.form.id).select("*").single();
-        if (error) throw error;
-        editor.form = formFromRow(saved);
-      } else editor.form.content = content;
-    }
-    editor.savedContent = cloneContent(content);
-    markDirty();
+    await persistEditorContent(editor, content);
     editor.notice = editor.dirty
       ? "Ficha guardada. Ainda existem alterações por guardar."
       : "Ficha guardada. Pode continuar a edição.";
   } catch (error) {
-    editor.error = error?.code === "42501" || error?.code === "PGRST116"
-      ? "A sessão ou a fisioterapeuta mudou. Atualize a página antes de guardar."
-      : "Não foi possível guardar. As alterações continuam neste ecrã.";
+    editor.error = error?.code === "FORM_CONFLICT" ? error.message
+      : error?.code === "42501" || error?.code === "PGRST116"
+        ? "A sessão ou a fisioterapeuta mudou. Atualize a página antes de guardar."
+        : "Não foi possível guardar. As alterações continuam neste ecrã.";
   } finally { editor.saving = false; render(); }
+}
+
+async function pdfAssets() {
+  const responses = await Promise.all([notoRegular, notoBold, vivusMark].map((url) => fetch(url)));
+  if (responses.some((response) => !response.ok)) throw new Error("Não foi possível carregar os recursos do PDF.");
+  return Promise.all(responses.map((response) => response.arrayBuffer()));
+}
+
+async function closeEditor() {
+  const editor = state.editor;
+  if (!editor || editor.saving || editor.closed) return;
+  if (!window.confirm("Fechar a ficha e gerar o PDF? A ficha ficará preparada para a visita e deixará de poder ser editada.")) return;
+  editor.saving = true;
+  editor.closing = true;
+  editor.error = "";
+  editor.notice = "";
+  render();
+  let uploadedPath = null;
+  try {
+    const content = cloneContent(editor.content);
+    await persistEditorContent(editor, content);
+    if (!demo) {
+      const { data: fresh, error } = await supabase.from("clinical_forms")
+        .select("*").eq("session_id", editor.form.id).maybeSingle();
+      if (error) throw error;
+      if (!fresh || fresh.status !== "em_edicao" || fresh.updated_at !== editor.form.updatedAt)
+        throw conflictError();
+    }
+    const [regularFont, boldFont, logo] = await pdfAssets();
+    const { generateClinicalPdf } = await import("./clinical-pdf.js");
+    const bytes = await generateClinicalPdf({ form: editor.form, content, regularFont, boldFont, logo });
+    const blob = new Blob([bytes], { type: "application/pdf" });
+    if (demo) {
+      editor.form = { ...editor.form, status: "fechada", pdfPath: "demo.pdf",
+        closedAt: new Date().toISOString(), demoPdf: blob };
+    } else {
+      const path = `fechadas/v1/${editor.form.id}/${crypto.randomUUID()}.pdf`;
+      const { error: uploadError } = await supabase.storage.from(PDF_BUCKET).upload(path, blob, {
+        contentType: "application/pdf", cacheControl: "0", upsert: false
+      });
+      if (uploadError) throw uploadError;
+      uploadedPath = path;
+      const { data: closed, error: closeError } = await supabase.from("clinical_forms")
+        .update({ status: "fechada", pdf_path: path })
+        .eq("session_id", editor.form.id).eq("status", "em_edicao")
+        .eq("updated_at", editor.form.updatedAt).select("*").maybeSingle();
+      if (closeError) throw closeError;
+      if (!closed) throw conflictError();
+      editor.form = formFromRow(closed);
+    }
+    state.forms = state.forms.map((item) => item.id === editor.form.id ? editor.form : item);
+    editor.closed = true;
+    editor.savedContent = cloneContent(content);
+    markDirty();
+    state.view = "fechadas";
+    history.replaceState({ editor: true }, "", `${route("fechadas")}#ficha=${encodeURIComponent(editor.form.id)}`);
+  } catch (error) {
+    if (uploadedPath) await supabase.storage.from(PDF_BUCKET).remove([uploadedPath]);
+    editor.error = error?.code === "FORM_CONFLICT" ? error.message
+      : "Não foi possível fechar a ficha. O conteúdo guardado continua em edição; tente novamente.";
+  } finally {
+    editor.saving = false;
+    editor.closing = false;
+    render();
+  }
+}
+
+async function openClinicalPdf(form) {
+  const preview = window.open("", "_blank");
+  try {
+    let blob;
+    if (demo) blob = form.demoPdf;
+    else {
+      const { data, error } = await supabase.storage.from(PDF_BUCKET).download(form.pdfPath);
+      if (error || !data) throw error || new Error("PDF indisponível");
+      blob = data;
+    }
+    if (!blob) throw new Error("PDF indisponível");
+    const url = URL.createObjectURL(blob);
+    if (preview) preview.location.href = url;
+    else {
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${form.type === "avaliacao" ? "avaliacao" : "plano"}-${form.sessionCode || form.id}.pdf`;
+      link.click();
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 120000);
+  } catch {
+    preview?.close();
+    if (state.editor) {
+      state.editor.error = "Não foi possível abrir o PDF. Verifique a ligação e tente novamente.";
+      render();
+    }
+  }
 }
 function render() {
   if (!state.user || !state.profile) { root.replaceChildren(el("main", "workspace-loading", "A verificar acesso…")); return; }
@@ -635,10 +863,11 @@ async function loadForms(reset) {
     if (demo) state.forms = state.forms.filter((item) => state.profile.role === "admin" || item.therapistUid === state.user.id);
     else {
       let request = supabase.from("clinical_forms").select("*")
+        .eq("status", state.view === "fechadas" ? "fechada" : "em_edicao")
         .order("starts_at_local", { ascending: false }).order("session_id")
         .range(state.formCursor ?? 0, (state.formCursor ?? 0) + PAGE_SIZE - 1);
       if (state.profile.role !== "admin") request = request.eq("therapist_uid", state.user.id);
-      if (state.filters.documentos !== "all") request = request.eq("type", state.filters.documentos);
+      if (state.filters[state.view] !== "all") request = request.eq("type", state.filters[state.view]);
       const { data: result, error } = await request;
       if (requestId !== state.requestId) return;
       if (error) throw error;

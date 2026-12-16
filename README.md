@@ -8,6 +8,9 @@ Cópia de desenvolvimento da app de fichas da VivusFisio, publicada em `https://
 - `/agenda/` apresenta sessões futuras sem ficha guardada. O administrador vê todas; cada fisioterapeuta vê apenas as sessões associadas ao seu perfil.
 - Ao abrir uma sessão, a ficha fica editável. Só é criada na base ao guardar. Depois passa para «Em edição». Sair com alterações por guardar pede confirmação.
 - `/clinica/` abre a lista de fichas em edição do mesmo espaço de trabalho.
+- Na avaliação é possível adicionar vários testes e exercícios, cada um com a sua observação. O próximo grupo só pode ser criado depois de preencher o anterior. As avaliações antigas são apresentadas no novo formato sem perder os campos já guardados.
+- «Fechar e gerar PDF» guarda primeiro as alterações, produz um PDF e fecha a ficha. «Fechada» significa preparada para a visita; a ficha fica disponível para consulta em `/clinica/?estado=fechadas` e deixa de poder ser editada. Se o PDF ou o fecho falhar, a ficha continua em edição.
+- Os novos PDFs ficam no bucket privado `fichas-vivus-documentos` do Supabase, separado dos documentos antigos. O administrador e a fisioterapeuta atualmente associada à ficha podem abrir o PDF através da app, sujeitos às mesmas regras de acesso das fichas. Não são criados links públicos.
 - `/inicio/` reúne os acessos. O protótipo antigo da raiz usa apenas dados fictícios e armazenamento local do navegador.
 - Em `/inicio/`, o administrador pode abrir «Gerir acessos», consultar os perfis e adicionar uma fisioterapeuta por email e pelo nome exato da lista de sessões. A função `manage-access` cria a conta Auth sem palavra-passe e o perfil com papel `therapist`; nenhuma chave secreta chega ao navegador. A primeira entrada é por link de email e a própria pessoa define a palavra-passe. O envio para endereços externos exige SMTP próprio no Supabase.
 
@@ -27,7 +30,7 @@ O login de administrador e o isolamento por fisioterapeuta foram validados com d
 
 **Atenção operacional:** a folha Google de origem tinha uma permissão `anyone` com edição quando foi inspecionada. Não alterar essa partilha sem confirmar o efeito na VivusApp 26. O código da sincronização usa apenas acesso de leitura; a partilha da folha deve ser revista separadamente para garantir a privacidade da origem.
 
-A migração inicial e a correção de privilégios estão em `supabase/migrations/`. A função de sincronização tem testes com linhas fictícias em `supabase/functions/_shared/sync-core.test.js`. As migrações foram aplicadas pelo editor SQL do Supabase; o histórico do CLI ainda precisa de ser alinhado antes de usar `supabase db push`. Nunca guardar chaves no repositório.
+A migração inicial, a correção de privilégios e a criação do armazenamento privado de PDFs estão em `supabase/migrations/`. A função de sincronização tem testes com linhas fictícias em `supabase/functions/_shared/sync-core.test.js`. As migrações foram aplicadas pelo editor SQL do Supabase; o histórico do CLI ainda precisa de ser alinhado antes de usar `supabase db push`. Nunca guardar chaves no repositório.
 
 ## Desenvolvimento
 
@@ -35,6 +38,7 @@ A migração inicial e a correção de privilégios estão em `supabase/migratio
 cd web
 npm ci
 npm run build
+node --test test/*.test.js
 node --test ../supabase/functions/_shared/sync-core.test.js
 python3 ../scripts/verify_release.py
 ```

@@ -99,6 +99,16 @@ html[data-keyboard-open="true"] .workspace-field textarea { max-height: max(100p
 .workspace-exercise-help[hidden] { display: none; }
 .workspace-add-exercise:disabled { background: #daebe7; color: #54736e; cursor: not-allowed; opacity: 1; }
 .workspace-save { width: 100%; margin-top: 8px; }
+.workspace-close { width: 100%; margin-top: 10px; }
+.workspace-closed-banner { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 24px; padding: 16px; border: 1px solid #b9d8d1; border-radius: 16px; background: #fff; }
+.workspace-closed-banner p { margin: 0; color: #2e5953; font-size: 13px; line-height: 1.45; }
+.workspace-closed-banner button { flex: none; }
+.workspace-form [readonly] { cursor: text; }
+.workspace-evaluation-groups { display: grid; gap: 14px; min-width: 0; padding-top: 20px; border-top: 1px solid #b9d8d1; }
+.workspace-evaluation-groups h2 { margin: 0; color: #0f2e2a; font-size: 17px; line-height: 1.35; }
+.workspace-evaluation-list { display: grid; gap: 12px; }
+.workspace-evaluation-group { display: grid; gap: 14px; min-width: 0; padding: 18px; border: 1px solid #b9d8d1; border-radius: 16px; background: #fff; }
+.workspace-evaluation-panel { gap: 14px; }
 .workspace-accordion-toggle { display: none; }
 .workspace-accordion-panel { display: grid; gap: 16px; min-width: 0; }
 @media (hover: hover) and (pointer: fine) {
@@ -147,6 +157,25 @@ html[data-keyboard-open="true"] .workspace-field textarea { max-height: max(100p
   .workspace-editor { padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
   .workspace-form { padding: 20px; border: 1px solid #b9d8d1; border-radius: 16px; background: #eff7f5; }
   .workspace-form--session { padding: 0; border: 0; border-radius: 0; background: transparent; }
+  .workspace-form--evaluation { padding: 0; border: 0; border-radius: 0; background: transparent; }
+  .workspace-form--evaluation .workspace-evaluation-groups { gap: 14px; padding-top: 0; border-top: 0; }
+  .workspace-form--evaluation .workspace-evaluation-list { gap: 14px; }
+  .workspace-form--evaluation .workspace-evaluation-group { display: block; overflow: hidden; padding: 0; border-color: #b9d8d1; background: #fff; }
+  .workspace-form--evaluation .workspace-evaluation-group .workspace-accordion-toggle { display: flex; width: 100%; min-height: 66px; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 16px; border: 0; background: #fff; color: #0f2e2a; text-align: left; }
+  .workspace-form--evaluation .workspace-evaluation-group.is-open .workspace-accordion-toggle { border-bottom: 1px solid #b9d8d1; background: #daebe7; }
+  .workspace-form--evaluation .workspace-evaluation-group:not(.is-open) .workspace-evaluation-panel { display: none; }
+  .workspace-form--evaluation .workspace-evaluation-panel { padding: 16px; }
+  .workspace-form--evaluation .workspace-accordion-copy { display: grid; min-width: 0; gap: 3px; }
+  .workspace-form--evaluation .workspace-accordion-copy strong { font-size: 14px; }
+  .workspace-form--evaluation .workspace-accordion-summary { overflow: hidden; color: #2e5953; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+  .workspace-form--evaluation .workspace-accordion-action { flex: none; color: #0d7a57; font-size: 12px; font-weight: 600; }
+  .workspace-form--evaluation .workspace-evaluation-panel .workspace-exercise-heading { order: 3; justify-content: flex-end; }
+  .workspace-form--evaluation .workspace-evaluation-panel .workspace-exercise-heading:has(h3:only-child) { display: none; }
+  .workspace-form--evaluation .workspace-evaluation-panel h3 { display: none; }
+  .workspace-form--evaluation .workspace-add-exercise { width: 100%; min-height: 44px; }
+  .workspace-form--evaluation .workspace-exercise-help { margin-top: -6px; }
+  .workspace-closed-banner { align-items: stretch; flex-direction: column; }
+  .workspace-closed-banner button { width: 100%; }
 }
 @media (max-width: 359px) {
   .workspace-header-inner { padding-inline: 16px; }
@@ -168,7 +197,7 @@ html[data-keyboard-open="true"] .workspace-field textarea { max-height: max(100p
   .workspace-shell--session-editor .workspace-nav { gap: 24px; margin: 12px -20px 0; padding: 0 20px; border-top-color: #d4e0d9; }
   .workspace-shell--session-editor .workspace-nav button { color: #4a5e57; font-size: 12px; }
   .workspace-shell--session-editor .workspace-nav button.is-active { color: #132620; border-bottom-color: #0f766e; }
-  .workspace-shell--session-editor .workspace-main { max-width: 448px; padding: 0 20px calc(124px + env(safe-area-inset-bottom) + var(--keyboard-inset, 0px)); }
+  .workspace-shell--session-editor .workspace-main { max-width: 448px; padding: 0 20px calc(180px + env(safe-area-inset-bottom) + var(--keyboard-inset, 0px)); }
   .workspace-editor--session { color: #132620; }
   .workspace-editor--session .workspace-editor-head { margin: 0 -20px 16px; padding: 16px 20px 0; }
   .workspace-editor--session .workspace-back { min-height: 36px; padding: 0; color: #132620; font-size: 12px; }
@@ -203,8 +232,9 @@ html[data-keyboard-open="true"] .workspace-field textarea { max-height: max(100p
   .workspace-form--session .workspace-add-exercise { width: 100%; min-height: 44px; margin-top: 2px; padding: 10px 14px; border-color: #d4e0d9; background: #ebf1ed; color: #132620; }
   .workspace-form--session .workspace-add-exercise:disabled { background: #ebf1ed; color: #71847b; }
   .workspace-form--session .workspace-exercise-help { margin: -8px 0 0; color: #4a5e57; font-size: 12px; }
-  .workspace-form--session .workspace-save-bar { position: fixed; z-index: 20; right: 0; bottom: 0; left: 0; width: min(100%, 448px); margin: 0 auto; padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid #d4e0d9; background: #fff; }
+  .workspace-form--session .workspace-save-bar { position: fixed; z-index: 20; right: 0; bottom: 0; left: 0; display: grid; gap: 8px; width: min(100%, 448px); margin: 0 auto; padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid #d4e0d9; background: #fff; }
   .workspace-form--session .workspace-save { min-height: 48px; margin: 0; border-color: #0f766e; background: #0f766e; color: #fff; font-size: 14px; }
+  .workspace-form--session .workspace-close { min-height: 44px; margin: 0; border-color: #d4e0d9; background: #fff; color: #132620; font-size: 13px; }
   html[data-keyboard-open="true"] .workspace-form--session .workspace-save-bar { display: none; }
 }
 @media (max-width: 359px) {
